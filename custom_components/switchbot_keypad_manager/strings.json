@@ -65,7 +65,7 @@
       "no_keypad": "No Keypad Vision (Pro) seen by Home Assistant's Bluetooth – move a Bluetooth proxy closer or touch the keypad to wake it.",
       "already_configured": "This keypad is already set up.",
       "reauth_successful": "Connection updated.",
-      "no_lock": "No Lock Ultra seen by Home Assistant's Bluetooth."
+      "no_lock": "No Lock Ultra (Max) seen by Home Assistant's Bluetooth."
     }
   },
   "options": {
