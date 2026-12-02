@@ -29,16 +29,45 @@ def _person_selector():
     return selector.EntitySelector(selector.EntitySelectorConfig(domain="person", multiple=True))
 
 
+# Last 4 bytes of the SwitchBot service data -> model name. Fallback for when the installed PySwitchbot cannot
+# identify the advertisement itself (older version, region variants); same IDs as PySwitchbot's advertisement parser.
+_SERVICE_DATA_IDS = {
+    bytes.fromhex("00110378"): "Keypad Vision",
+    bytes.fromhex("00115198"): "Keypad Vision Pro",
+    bytes.fromhex("0010a5b8"): "Lock Ultra",
+    bytes.fromhex("00119fb8"): "Lock Ultra Max",
+}
+_SERVICE_DATA_UUIDS = ("0000fd3d-0000-1000-8000-00805f9b34fb", "00000d00-0000-1000-8000-00805f9b34fb")
+
+
+def _model_from_service_data(info) -> str:
+    for uuid in _SERVICE_DATA_UUIDS:
+        data = info.advertisement.service_data.get(uuid)
+        if data and len(data) > 5:
+            for tail in (bytes(data[-4:]), bytes(data[-5:-1])):
+                if tail[:1] == b"\x01":
+                    tail = b"\x00" + tail[1:]
+                if tail in _SERVICE_DATA_IDS:
+                    return _SERVICE_DATA_IDS[tail]
+    return ""
+
+
 def discovered_keypads(hass, models=KEYPAD_MODELS) -> dict[str, str]:
     """address -> model name of devices of `models` currently seen by Home Assistant's Bluetooth."""
     from switchbot import parse_advertisement_data
     found: dict[str, str] = {}
     for info in bluetooth.async_discovered_service_info(hass, connectable=True):
+        model = ""
         try:
             adv = parse_advertisement_data(info.device, info.advertisement)
+            model = str((adv.data or {}).get("modelName") or "") if adv else ""
         except Exception:  # noqa: BLE001 - foreign advertisements
-            continue
-        model = str((adv.data or {}).get("modelName") or "") if adv else ""
+            _LOGGER.debug("Could not parse advertisement of %s", info.address, exc_info=True)
+        if model not in models:
+            fallback = _model_from_service_data(info)
+            if fallback in models:
+                _LOGGER.debug("%s identified as %s from its service data (PySwitchbot said %r)", info.address, fallback, model)
+                model = fallback
         if model in models:
             found[info.address] = model
     return found
