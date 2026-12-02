@@ -35,7 +35,7 @@ nicht erreichbar ist.
 - **Keypad-Einstellungen:** Erkennungsauslöser und -empfindlichkeit, bis zu 3 Zeitpläne (an/aus, Tage, von/bis), Deaktivierungsintervall, Fast Unlock,
   Lautstärke Sprachansage und Signaltöne, Sprache der Ansage, Demontagealarm, Tastenton, Hintergrundbeleuchtung und Helligkeit, Verriegelungstaste,
   Keypad deaktivieren – wie in der SwitchBot-App.
-- **Lock-Ultra-Einstellungen** (Schloss als zweiten Eintrag hinzufügen): Motorgeschwindigkeit (schnell/normal/leise),
+- **Lock-Ultra-/Lock-Ultra-Max-Einstellungen** (Schloss als zweiten Eintrag hinzufügen): Motorgeschwindigkeit (schnell/normal/leise),
   LED, Ton, automatisch verriegeln + Zeit, pausieren, halb verriegeln, Taste am Schloss (Drücken, Aktion), iBeacon und
   der komplette **Nachtmodus** (von/bis, Geschwindigkeit, Ton, bei Beginn verriegeln, ganz/halb, Auto-Verriegeln,
   Auto-Entriegeln). Die Schlosskraft fehlt absichtlich (danach müsste neu kalibriert werden). Gelesen wird beim Start,

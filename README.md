@@ -39,7 +39,7 @@ fingerprints, faces, palms, PIN codes and NFC cards, see *who* unlocked *how*, a
 - **Keypad settings** – detection trigger and sensitivity, deactivation interval, fast unlock, voice and signal tone
   volume, voice language, key tone, backlight and brightness, lock button, tamper alarm, disable the keypad – the same
   as in the SwitchBot app.
-- **Lock Ultra settings** (add the lock as a second entry) – motor speed (fast / normal / quiet), LED light, sound,
+- **Lock Ultra / Lock Ultra Max settings** (add the lock as a second entry) – motor speed (fast / normal / quiet), LED light, sound,
   auto-lock and its delay, pause auto-lock, half lock, the button on the lock (press, action), iBeacon and the whole
   **night mode** (from/until, speed, sound, lock at start, full/half lock, auto-lock, auto-unlock).
 - **Selection only** – everything works with dropdowns and action buttons; free text is optional (new person name).
@@ -210,13 +210,13 @@ The keypad entry also gets **configuration entities** for the keypad itself:
 | Voice language | English / German (other languages: set them in the app) |
 | Backlight, brightness | off / auto / on, 1–5 |
 
-**Lock Ultra:** *Add integration → SwitchBot Keypad Manager → Lock Ultra – settings*, pick the lock and get its key
+**Lock Ultra / Lock Ultra Max:** *Add integration → SwitchBot Keypad Manager → Lock Ultra (Max) – settings*, pick the lock and get its key
 (SwitchBot account or manual). Entities: motor speed, LED light, sound, auto-lock + delay, pause auto-lock, half lock,
 button on the lock (on, single/double press, lock only / unlock only / lock-unlock), iBeacon, night mode with all its
 options. The lock force (soft/standard/strong) is intentionally not offered – the lock must be re-calibrated after it.
 
 Settings are read on start, every 12 h, after every change and with the *Read settings* button; the Bluetooth
-connection is closed right after each read/write. Every setting was verified on hardware (Keypad Vision Pro, Lock Ultra:
+connection is closed right after each read/write. Every setting was verified on hardware (Keypad Vision Pro, Lock Ultra, Lock Ultra Max:
 change, read back, restore). A sections example with both is in [docs/dashboard.yaml](docs/dashboard.yaml)
 (English UI); a German settings view is in [docs/settings-view.de.yaml](docs/settings-view.de.yaml).
 

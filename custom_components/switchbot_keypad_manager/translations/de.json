@@ -44,7 +44,7 @@
         "title": "Was möchtest du hinzufügen?",
         "menu_options": {
           "keypad": "Keypad Vision (Pro) – Benutzerverwaltung",
-          "lock": "Lock Ultra – Einstellungen (Geschwindigkeit, Ton, Auto-Verriegeln, Nachtmodus …)"
+          "lock": "Lock Ultra (Max) – Einstellungen (Geschwindigkeit, Ton, Auto-Verriegeln, Nachtmodus …)"
         }
       },
       "lock": {
@@ -65,7 +65,7 @@
       "no_keypad": "Kein Keypad Vision (Pro) über Bluetooth zu sehen – Bluetooth-Proxy näher stellen oder das Keypad antippen, damit es sendet.",
       "already_configured": "Dieses Keypad ist schon eingerichtet.",
       "reauth_successful": "Verbindung aktualisiert.",
-      "no_lock": "Kein Lock Ultra über Bluetooth zu sehen."
+      "no_lock": "Kein Lock Ultra (Max) über Bluetooth zu sehen."
     }
   },
   "options": {
