@@ -74,7 +74,11 @@
         "title": "SwitchBot Keypad Manager",
         "data": {
           "persons": "Personen in der Auswahl",
-          "bridge": "Keypad-Bridge (ESPHome-Gerät)"
+          "bridge": "Keypad-Bridge (ESPHome-Gerät)",
+          "auto_read": "Einstellungen automatisch lesen"
+        },
+        "data_description": {
+          "auto_read": "An: Keypad-/Schloss-Einstellungen 3 min nach dem Start und alle 12 h lesen (ein kurzer Versuch – wird übersprungen, wenn das Gerät belegt ist, z. B. durch eine Keypad-Bridge). Aus: nur mit dem Knopf *Einstellungen lesen* und nach einer Änderung."
         }
       }
     }

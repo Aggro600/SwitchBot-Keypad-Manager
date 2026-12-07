@@ -11,6 +11,8 @@ LOCK_MODELS = ("Lock Ultra", "Lock Ultra Max")   # lock settings (verified on a 
 CONF_TYPE = "type"                   # "lock" for a lock-settings entry, missing = keypad
 CONF_BRIDGE = "bridge"               # "bridge" value in the keypad bridge event (ESPHome device name)
 CONF_PERSONS = "persons"             # person.* entities offered in the person selection
+CONF_AUTO_READ = "auto_read"         # read settings on start / every 12 h (off = only on the button or after a change)
+AUTO_READ_DELAY = 180                # s after start: let Bluetooth settle first (issue #6)
 
 BRIDGE_UNLOCK_EVENT = "esphome.switchbot_keypad_unlock"
 UNLOCKED_EVENT = f"{DOMAIN}_unlocked"

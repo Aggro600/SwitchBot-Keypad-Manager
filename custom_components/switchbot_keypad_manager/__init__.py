@@ -786,6 +786,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry.runtime_data = ls
         await hass.config_entries.async_forward_entry_setups(entry, LOCK_PLATFORMS)
         ls.start()
+        entry.async_on_unload(entry.add_update_listener(_reload))
         return True
     manager = Manager(hass, entry)
     from .keypad_settings import KeypadSettings

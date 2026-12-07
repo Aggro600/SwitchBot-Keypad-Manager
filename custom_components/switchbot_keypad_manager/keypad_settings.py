@@ -33,6 +33,8 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dis
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 
+from .const import AUTO_READ_DELAY, CONF_AUTO_READ
+
 from .entity import KeypadEntity
 from .keypad import KeypadError
 
@@ -118,14 +120,19 @@ class KeypadSettings:
         s["tone_volume"] = VOLUMES[min(max(r[2], 1), 4) - 1]
         self.s = s
 
-    async def refresh(self) -> None:
+    async def refresh(self, auto: bool = False) -> None:
+        """Read all settings. auto (start / every 12 h, issue #6): one short probe first - if the keypad does not
+        answer right away (e.g. busy with the bridge) give up instead of keeping the Bluetooth adapter busy."""
         async with self.m.keypad.lock:
             try:
+                if auto:
+                    await self.m.keypad.command("570F530101", attempts=1, retry=0)
                 await self._read_all()
                 self.available = True
             except (KeypadError, IndexError) as err:
                 self.available = False
-                _LOGGER.warning("%s: keypad settings not readable: %s", self.m.entry.title, err)
+                (_LOGGER.info if auto else _LOGGER.warning)("%s: keypad settings not readable%s: %s", self.m.entry.title,
+                                                            " (automatic read skipped)" if auto else "", err)
             finally:
                 await self.m.keypad.release()
         async_dispatcher_send(self.m.hass, SIGNAL.format(self.m.entry.entry_id))
@@ -201,9 +208,12 @@ class KeypadSettings:
         async_dispatcher_send(self.m.hass, SIGNAL.format(self.m.entry.entry_id))
 
     def start(self) -> None:
+        e = self.m.entry
+        if not e.options.get(CONF_AUTO_READ, True):
+            return
         async def _refresh(_now=None) -> None:
-            await self.refresh()
-        self._unsubs.append(async_call_later(self.m.hass, 40, _refresh))
+            await self.refresh(auto=True)
+        self._unsubs.append(async_call_later(self.m.hass, AUTO_READ_DELAY + 20, _refresh))
         self._unsubs.append(async_track_time_interval(self.m.hass, _refresh, timedelta(hours=12)))
 
     def stop(self) -> None:

@@ -18,7 +18,7 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
-    CONF_ADDRESS, CONF_BRIDGE, CONF_ENCRYPTION_KEY, CONF_KEY_ID, CONF_MODEL, CONF_PERSONS, CONF_TYPE, DOMAIN, KEYPAD_MODELS,
+    CONF_ADDRESS, CONF_AUTO_READ, CONF_BRIDGE, CONF_ENCRYPTION_KEY, CONF_KEY_ID, CONF_MODEL, CONF_PERSONS, CONF_TYPE, DOMAIN, KEYPAD_MODELS,
     LOCK_MODELS,
 )
 
@@ -224,7 +224,7 @@ class KeypadManagerConfigFlow(ConfigFlow, domain=DOMAIN):
     @classmethod
     @callback
     def async_supports_options_flow(cls, config_entry: ConfigEntry) -> bool:
-        return config_entry.data.get(CONF_TYPE) != "lock"
+        return True
 
     @staticmethod
     @callback
@@ -236,6 +236,9 @@ class KeypadManagerOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input=None):
         if user_input is not None:
             return self.async_create_entry(data=user_input)
+        auto = vol.Optional(CONF_AUTO_READ, default=self.config_entry.options.get(CONF_AUTO_READ, True))
+        if self.config_entry.data.get(CONF_TYPE) == "lock":
+            return self.async_show_form(step_id="init", data_schema=vol.Schema({auto: bool}))
         current = self.config_entry.options.get(CONF_PERSONS, self.config_entry.data.get(CONF_PERSONS, []))
         bridge = self.config_entry.options.get(CONF_BRIDGE) or self.config_entry.data.get(CONF_BRIDGE, "")
         bridges = sorted({str(e.data["device_name"]) for e in self.hass.config_entries.async_entries("esphome")
@@ -243,4 +246,5 @@ class KeypadManagerOptionsFlow(OptionsFlow):
         return self.async_show_form(step_id="init", data_schema=vol.Schema({
             vol.Required(CONF_BRIDGE, default=bridge): selector.SelectSelector(selector.SelectSelectorConfig(
                 options=bridges, custom_value=True, mode=selector.SelectSelectorMode.DROPDOWN)),
-            vol.Optional(CONF_PERSONS, default=current): _person_selector()}))
+            vol.Optional(CONF_PERSONS, default=current): _person_selector(),
+            auto: bool}))

@@ -61,8 +61,8 @@ class _KeypadDevice:
             class KeypadVision(SwitchbotKeypadVision):
                 """Keypad Vision (Pro) with raw credential commands (enroll/delete are not in PySwitchbot yet)."""
 
-                async def raw_command(self, hexcmd: str) -> bytes | None:
-                    return await self._send_command(hexcmd)
+                async def raw_command(self, hexcmd: str, retry: int | None = None) -> bytes | None:
+                    return await self._send_command(hexcmd, retry)
 
                 async def release(self) -> None:
                     """Drop the Bluetooth connection now (instead of after 8.5 s) so the keypad is free again."""
@@ -101,11 +101,11 @@ class Keypad:
                 self._dev.update_from_advertisement(adv)
         return self._dev
 
-    async def command(self, hexcmd: str, attempts: int = 4) -> bytes:
-        """Send a command; a 'busy' (09) reply is retried."""
+    async def command(self, hexcmd: str, attempts: int = 4, retry: int | None = None) -> bytes:
+        """Send a command; a 'busy' (09) reply is retried. retry = PySwitchbot's own retries (None = its default)."""
         for i in range(attempts):
             try:
-                reply = await self._device().raw_command(hexcmd)
+                reply = await self._device().raw_command(hexcmd, retry)
             except KeypadError:
                 raise
             except Exception as err:  # noqa: BLE001 - any Bluetooth error
@@ -113,7 +113,8 @@ class Keypad:
                 reply = None
             if reply and reply != BUSY:
                 return reply
-            await asyncio.sleep(2 + i * 2)
+            if i + 1 < attempts:
+                await asyncio.sleep(2 + i * 2)
         raise KeypadError("Keypad does not respond (out of range or busy)")
 
     async def release(self) -> None:

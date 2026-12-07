@@ -35,7 +35,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dis
 from homeassistant.helpers.entity import Entity, EntityCategory
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 
-from .const import CONF_ADDRESS, CONF_ENCRYPTION_KEY, CONF_KEY_ID, CONF_MODEL, DOMAIN
+from .const import AUTO_READ_DELAY, CONF_ADDRESS, CONF_AUTO_READ, CONF_ENCRYPTION_KEY, CONF_KEY_ID, CONF_MODEL, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -73,8 +73,8 @@ class LockSettings:
             raise LockError("Lock is not in Bluetooth range (no adapter or proxy sees it)")
         if self._dev is None:
             class RawLock(SwitchbotLock):
-                async def raw_command(self, hexcmd: str) -> bytes | None:
-                    return await self._send_command(hexcmd)
+                async def raw_command(self, hexcmd: str, retry: int | None = None) -> bytes | None:
+                    return await self._send_command(hexcmd, retry)
 
                 async def release(self) -> None:
                     await self._execute_disconnect()
@@ -85,11 +85,11 @@ class LockSettings:
             self._dev.update_from_advertisement(adv)
         return self._dev
 
-    async def _cmd(self, hexcmd: str) -> bytes:
+    async def _cmd(self, hexcmd: str, attempts: int = 4, retry: int | None = None) -> bytes:
         last = None
-        for i in range(4):
+        for i in range(attempts):
             try:
-                reply = await self._device().raw_command(hexcmd)
+                reply = await self._device().raw_command(hexcmd, retry)
             except LockError:
                 raise
             except Exception as err:  # noqa: BLE001 - any Bluetooth error
@@ -98,7 +98,8 @@ class LockSettings:
             if reply and reply[0] in (0x01, 0x06, 0x0E):
                 return reply
             last = reply
-            await asyncio.sleep(1 + i)   # e.g. 04 right after a change: the lock is still busy
+            if i + 1 < attempts:
+                await asyncio.sleep(1 + i)   # e.g. 04 right after a change: the lock is still busy
         if last:
             raise LockError(f"Lock rejected {hexcmd[:12]} ({last.hex()})")
         raise LockError("Lock does not respond (out of range?)")
@@ -111,14 +112,19 @@ class LockSettings:
                 _LOGGER.debug("Disconnect failed: %s", err)
 
     # ---------- read ----------
-    async def refresh(self) -> None:
+    async def refresh(self, auto: bool = False) -> None:
+        """Read all settings. auto (start / every 12 h, issue #6): one short probe first - if the lock does not answer
+        right away, give up instead of keeping the shared Bluetooth adapter busy (lock commands from HA would fail)."""
         async with self.lock:
             try:
+                if auto:
+                    await self._cmd("570F4F0401", attempts=1, retry=0)
                 await self._read_all()
                 self.available = True
             except LockError as err:
                 self.available = False
-                _LOGGER.warning("%s: settings not readable: %s", self.entry.title, err)
+                (_LOGGER.info if auto else _LOGGER.warning)("%s: settings not readable%s: %s", self.entry.title,
+                                                            " (automatic read skipped)" if auto else "", err)
             finally:
                 await self._release()
         async_dispatcher_send(self.hass, LOCK_SIGNAL.format(self.entry.entry_id))
@@ -204,9 +210,11 @@ class LockSettings:
 
     # ---------- lifecycle ----------
     def start(self) -> None:
+        if not self.entry.options.get(CONF_AUTO_READ, True):
+            return
         async def _refresh(_now=None) -> None:
-            await self.refresh()
-        self._unsubs.append(async_call_later(self.hass, 20, _refresh))
+            await self.refresh(auto=True)
+        self._unsubs.append(async_call_later(self.hass, AUTO_READ_DELAY, _refresh))
         self._unsubs.append(async_track_time_interval(self.hass, _refresh, timedelta(hours=12)))
 
     def stop(self) -> None:

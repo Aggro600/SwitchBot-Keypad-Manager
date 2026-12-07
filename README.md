@@ -215,8 +215,11 @@ The keypad entry also gets **configuration entities** for the keypad itself:
 button on the lock (on, single/double press, lock only / unlock only / lock-unlock), iBeacon, night mode with all its
 options. The lock force (soft/standard/strong) is intentionally not offered – the lock must be re-calibrated after it.
 
-Settings are read on start, every 12 h, after every change and with the *Read settings* button; the Bluetooth
-connection is closed right after each read/write. Every setting was verified on hardware (Keypad Vision Pro, Lock Ultra, Lock Ultra Max:
+Settings are read 3 min after start, every 12 h, after every change and with the *Read settings* button; the Bluetooth
+connection is closed right after each read/write. The automatic reads make one short try and are skipped when the
+device does not answer right away (e.g. a keypad busy with its bridge), so a shared Bluetooth adapter is not blocked.
+To turn them off: *Settings → Devices & services → SwitchBot Keypad Manager → (keypad or lock) → Configure →
+Read settings automatically*. Every setting was verified on hardware (Keypad Vision Pro, Lock Ultra, Lock Ultra Max:
 change, read back, restore). A sections example with both is in [docs/dashboard.yaml](docs/dashboard.yaml)
 (English UI); a German settings view is in [docs/settings-view.de.yaml](docs/settings-view.de.yaml).
 

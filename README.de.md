@@ -38,8 +38,9 @@ nicht erreichbar ist.
 - **Lock-Ultra-/Lock-Ultra-Max-Einstellungen** (Schloss als zweiten Eintrag hinzufügen): Motorgeschwindigkeit (schnell/normal/leise),
   LED, Ton, automatisch verriegeln + Zeit, pausieren, halb verriegeln, Taste am Schloss (Drücken, Aktion), iBeacon und
   der komplette **Nachtmodus** (von/bis, Geschwindigkeit, Ton, bei Beginn verriegeln, ganz/halb, Auto-Verriegeln,
-  Auto-Entriegeln). Die Schlosskraft fehlt absichtlich (danach müsste neu kalibriert werden). Gelesen wird beim Start,
-  alle 12 h, nach jeder Änderung und per Knopf; alles an echter Hardware geprüft. Fertige Ansicht zum Kopieren:
+  Auto-Entriegeln). Die Schlosskraft fehlt absichtlich (danach müsste neu kalibriert werden). Gelesen wird 3 min nach dem Start,
+  alle 12 h, nach jeder Änderung und per Knopf (das automatische Lesen macht nur einen kurzen Versuch und lässt aus,
+  wenn das Gerät belegt ist; abschaltbar unter *Konfigurieren → Einstellungen automatisch lesen*); alles an echter Hardware geprüft. Fertige Ansicht zum Kopieren:
   [docs/settings-view.de.yaml](docs/settings-view.de.yaml) (Keypad-Einstellungen mit Zeitplänen + Schloss-Einstellungen).
 - **Nur Auswahl:** alles über Auswahllisten und Aktions-Knöpfe; Freitext nur optional (neue Person).
 - Mehrere Keypads: Integration je Keypad einmal hinzufügen.
