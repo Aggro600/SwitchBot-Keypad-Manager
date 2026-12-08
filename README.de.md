@@ -93,6 +93,11 @@ Die Bridge-Konfiguration (Ereignis mit `bridge`, Freigabe mit `approval:` und de
 - In der Bridge-YAML bei `api:` und `wifi:` `reboot_timeout: 0s` setzen: ESPHome startet sonst nach 15 Minuten ohne
   Home Assistant oder WLAN neu – der Notweg soll aber weiterlaufen.
 - Das Keypad verbindet sich nur beim Benutzen und trennt nach ein paar Sekunden wieder; „nicht verbunden“ ist normal.
+- **Bridge-Pause (optional):** Hält die Bridge das Keypad dauerhaft verbunden, kommt Home Assistant nicht mehr ans
+  Keypad (Einstellungen lesen, anlernen, löschen). Hat die Bridge die Aktion `keypad_pause` (Branch
+  [`feat/keypad-pause`](https://github.com/Aggro600/switchbot-keypad-bridge/tree/feat/keypad-pause) des Forks, YAML im
+  englischen README), gibt sie das Keypad vor jeder dieser Aktionen frei und nimmt es danach sofort zurück (spätestens
+  nach 2 Minuten). Währenddessen öffnet das Keypad nicht – meist nur ein paar Sekunden.
 - Nach dem Neukoppeln das Keypad einmal stromlos machen.
 - Finger so oft auflegen, bis das Keypad selbst fertig meldet; die Integration prüft danach die Zählung im Keypad.
 - Zu viele Fehlversuche sperren das Keypad eine Weile (Aussperr-Alarm der SwitchBot-Integration).

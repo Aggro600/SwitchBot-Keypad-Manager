@@ -83,6 +83,11 @@ class Keypad:
         self.encryption_key = encryption_key
         self.lock = asyncio.Lock()
         self._dev = None
+        # Bridge pause (issue #7): set by the manager; called before the first command of a workflow (and again
+        # every 60 s while it runs) and after release(), so a connected keypad bridge lets go of the keypad.
+        self.before = None
+        self.after = None
+        self._paused_at: float | None = None
 
     def _device(self):
         from homeassistant.components import bluetooth
@@ -103,6 +108,12 @@ class Keypad:
 
     async def command(self, hexcmd: str, attempts: int = 4, retry: int | None = None) -> bytes:
         """Send a command; a 'busy' (09) reply is retried. retry = PySwitchbot's own retries (None = its default)."""
+        if self.before is not None:
+            now = time.monotonic()
+            if self._paused_at is None or now - self._paused_at > 60:
+                first = self._paused_at is None
+                self._paused_at = now
+                await self.before(first)
         for i in range(attempts):
             try:
                 reply = await self._device().raw_command(hexcmd, retry)
@@ -124,6 +135,10 @@ class Keypad:
                 await self._dev.release()
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("Disconnect failed: %s", err)
+        if self._paused_at is not None:
+            self._paused_at = None
+            if self.after is not None:
+                await self.after()
 
     async def enroll(self, kind: str, **kwargs) -> dict:
         """Enroll a new credential (see _enroll); the connection is dropped afterwards."""

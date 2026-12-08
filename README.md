@@ -154,6 +154,26 @@ api:
 Then switch on **Approve unlocks** and set the rules. With the switch off the integration approves every unlock
 immediately, so a bridge with `approval:` never waits for its timeout.
 
+### Bridge pause (optional)
+
+If the bridge keeps the keypad connected, Home Assistant cannot reach it to read settings, enroll or delete
+credentials. With this action the integration asks the bridge to let go of the keypad before every keypad action
+and to take it back right afterwards (at the latest after 2 minutes). While paused, unlocking with the keypad does
+not work – usually only for a few seconds. Needs `pause_keypad()` in the bridge – branch
+[`feat/keypad-pause`](https://github.com/Aggro600/switchbot-keypad-bridge/tree/feat/keypad-pause) of the fork (includes approval):
+
+```yaml
+api:
+  actions:
+    - action: keypad_pause            # seconds 0 = resume now
+      variables:
+        seconds: int
+      then:
+        - lambda: 'id(keypad_bridge).pause_keypad(seconds < 0 ? 0 : (uint32_t) seconds);'
+```
+
+Without this action nothing changes – the integration only uses it when the bridge offers it.
+
 **Keep a key or another way in** – it is an access system. Tips for the bridge:
 
 - Set `reboot_timeout: 0s` for `api:` and `wifi:` in the bridge YAML. ESPHome's default reboots the ESP32 after

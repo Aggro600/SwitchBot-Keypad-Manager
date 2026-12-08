@@ -92,6 +92,8 @@ class Manager:
         self.rssi: int | None = None
         self.running: asyncio.Task | None = None
         self.cancel_event = asyncio.Event()
+        self.keypad.before = self._bridge_pause
+        self.keypad.after = self._bridge_resume
 
     @property
     def bridge(self) -> str:
@@ -381,6 +383,29 @@ class Manager:
             entry["windows"] = windows
             entry.pop("window", None)
         await self.save()
+
+    # ---------- bridge pause (issue #7) ----------
+    async def _bridge_call(self, seconds: int) -> bool:
+        """esphome.<bridge>_keypad_pause - only if the bridge firmware has it (see README)."""
+        service = f"{self.bridge.replace('-', '_')}_keypad_pause"
+        if not self.hass.services.has_service("esphome", service):
+            return False
+        try:
+            await self.hass.services.async_call("esphome", service, {"seconds": seconds}, blocking=True)
+        except Exception as err:  # noqa: BLE001 - bridge offline: go on without the pause
+            _LOGGER.debug("%s: bridge pause failed: %s", self.entry.title, err)
+            return False
+        return True
+
+    async def _bridge_pause(self, first: bool) -> None:
+        """Before talking to the keypad: the bridge drops its keypad connection for up to 120 s."""
+        if await self._bridge_call(120) and first:
+            _LOGGER.debug("%s: keypad bridge paused", self.entry.title)
+            await asyncio.sleep(2)   # let the keypad notice the disconnect and advertise again
+
+    async def _bridge_resume(self) -> None:
+        if await self._bridge_call(0):
+            _LOGGER.debug("%s: keypad bridge resumed", self.entry.title)
 
     def _answer_bridge(self, allowed: bool, kind: str, slot: int) -> None:
         """Approve or deny the waiting unlock; method/index let the bridge reject a late answer."""
