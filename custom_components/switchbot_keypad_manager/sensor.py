@@ -14,6 +14,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
         async_add_entities(lock_entities("sensor", entry.runtime_data))
         return
     manager = entry.runtime_data
+    if manager.events_only:   # Keypad Touch: no keypad connection (counts, battery from advertisements)
+        async_add_entities([LastUnlock(manager), Status(manager)])
+        return
     async_add_entities([LastUnlock(manager), Credentials(manager), Status(manager), *adv_sensors(manager)])
 
 

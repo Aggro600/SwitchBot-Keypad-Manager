@@ -44,6 +44,10 @@ nicht erreichbar ist.
   [docs/settings-view.de.yaml](docs/settings-view.de.yaml) (Keypad-Einstellungen mit Zeitplänen + Schloss-Einstellungen).
 - **Nur Auswahl:** alles über Auswahllisten und Aktions-Knöpfe; Freitext nur optional (neue Person).
 - Mehrere Keypads: Integration je Keypad einmal hinzufügen.
+- **Keypad Touch / Keypad (nur Ereignisse):** Keypads, die die Bridge unterstützt, deren Benutzerverwaltung aber unbekannt
+  ist, lassen sich ohne Schlüssel und ohne Bluetooth-Verbindung hinzufügen. Zugänge legst du weiter in der SwitchBot-App an,
+  in Home Assistant gibst du den Plätzen Namen – dann funktionieren *Zuletzt entsperrt*, Regeln und Freigabe.
+  Siehe [Keypad Touch](#keypad-touch-nur-ereignisse).
 
 ## Voraussetzungen
 
@@ -69,9 +73,26 @@ Die Bridge-Konfiguration (Ereignis mit `bridge`, Freigabe mit `approval:` und de
 `deny_unlock`) steht im [englischen README](README.md#keypad-bridge-configuration). Die Freigabe ist beim Bridge-Autor als [Pull Request #56](https://github.com/pierluigizagaria/switchbot-keypad-bridge/pull/56) eingereicht; bis zur Übernahme den Zweig `feat/home-assistant-approval` aus [diesem Fork](https://github.com/Aggro600/switchbot-keypad-bridge/tree/feat/home-assistant-approval) verwenden. In den ESPHome-Optionen der Bridge
 *„Dem Gerät erlauben, Home-Assistant-Aktionen auszuführen“* einschalten.
 
+## Keypad Touch (nur Ereignisse)
+
+Die [switchbot-keypad-bridge](https://github.com/pierluigizagaria/switchbot-keypad-bridge) läuft auch mit dem
+**Keypad Touch** und dem älteren **Keypad**. Deren Befehle zur Benutzerverwaltung sind unbekannt, deshalb gibt es für sie
+den Modus *nur Ereignisse*:
+
+1. Die Bridge für das Keypad Touch einrichten, wie vom Autor beschrieben.
+2. *Integration hinzufügen → SwitchBot Keypad Manager → Keypad Touch / Keypad – nur Ereignisse über die Bridge*, Modell,
+   Bridge und Personen wählen. Kein Schlüssel und keine Bluetooth-Verbindung nötig.
+3. PINs, Finger und NFC-Karten wie bisher in der SwitchBot-App anlegen.
+4. Den Plätzen Personen geben: einmal entsperren und *Letzte Entsperrung zuordnen*, oder einen Platz direkt benennen mit
+   `switchbot_keypad_manager.add_entry` (`kind`, `slot`, `person`, optional `what`) – z. B. PIN 0 = Max.
+
+Verfügbar: Sensor *Zuletzt entsperrt*, Logbuch und Ereignis, Regeln für Person / Eintrag / Unbekannte mit Zeitfenstern,
+Freigabe und Notweg der Bridge. Nicht verfügbar: Anlernen, Löschen im Keypad, Abgleich, Keypad-Einstellungen, Batterie
+und Alarme. *Löschen* entfernt nur den Namen aus der Liste.
+
 ## Gut zu wissen
 
-- **Aktionen statt Knöpfe:** `switchbot_keypad_manager.enroll`, `update`, `delete`, `assign_last`, `sync`,
+- **Aktionen statt Knöpfe:** `switchbot_keypad_manager.enroll`, `update`, `delete`, `assign_last`, `add_entry` (Platz benennen), `sync`,
   `delete_all`, `cancel` – nur für Administratoren. Keypad über `config_entry_id` oder `entity_id` (eine beliebige
   Entität des Keypads, z. B. `sensor.keypad_haustur_status`); weggelassene Felder kommen aus den Auswahlen
   (*Person*, *Was*, *Gültigkeit*, *Eintrag*). Im Dashboard: Knopf mit `tap_action: perform-action`

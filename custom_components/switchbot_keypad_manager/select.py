@@ -15,6 +15,11 @@ async def async_setup_entry(hass, entry, async_add_entities):
     from .keypad_settings import setting_entities
     async_add_entities(setting_entities("select", entry.runtime_data))
     m = entry.runtime_data
+    if m.events_only:   # Keypad Touch: no enrolling, so no validity
+        async_add_entities([Person(m), ChoiceSelect(m, "what", list(WHAT_OPTIONS), "mdi:fingerprint"), Entry(m),
+                            PersonRule(m), UnknownRule(m), EntryRule(m), EntryDays(m), EntryDays(m, 2), EntryDays(m, 3),
+                            FallbackMode(m), EntryFallback(m)])
+        return
     async_add_entities([Person(m), ChoiceSelect(m, "what", list(WHAT_OPTIONS), "mdi:fingerprint"),
                         ChoiceSelect(m, "validity", VALIDITY_OPTIONS, "mdi:calendar-clock"), Entry(m),
                         PersonRule(m), UnknownRule(m), EntryRule(m), EntryDays(m), EntryDays(m, 2), EntryDays(m, 3),

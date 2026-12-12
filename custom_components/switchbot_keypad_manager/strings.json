@@ -44,7 +44,8 @@
         "title": "What do you want to add?",
         "menu_options": {
           "keypad": "Keypad Vision (Pro) – user management",
-          "lock": "Lock Ultra (Max) – settings (speed, sound, auto-lock, night mode …)"
+          "lock": "Lock Ultra (Max) – settings (speed, sound, auto-lock, night mode …)",
+          "events": "Keypad Touch / Keypad – events via the bridge only (no user management)"
         }
       },
       "lock": {
@@ -53,6 +54,16 @@
         "data": {
           "address": "Lock",
           "name": "Name (optional)"
+        }
+      },
+      "events": {
+        "title": "Keypad without user management",
+        "description": "For keypads the keypad bridge supports but whose user management is unknown (Keypad Touch). Keep adding credentials in the SwitchBot app; here you give the slots names – then last unlock, rules and approval work. No key and no Bluetooth connection needed.",
+        "data": {
+          "model": "Keypad",
+          "bridge": "Keypad bridge (ESPHome device)",
+          "name": "Name (optional)",
+          "persons": "People in the selection"
         }
       }
     },
@@ -692,6 +703,36 @@
           "description": "Instead of Keypad: any entity of the keypad, e.g. its status sensor."
         }
       }
+    },
+    "add_entry": {
+      "name": "Name a slot",
+      "description": "Assigns a person to a slot by hand, e.g. PIN 0 = John (list only, no keypad command). Meant for keypads without user management (Keypad Touch). Administrators only.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Keypad",
+          "description": "Only needed with several keypads."
+        },
+        "entity_id": {
+          "name": "Keypad entity",
+          "description": "Instead of Keypad: any entity of the keypad, e.g. its status sensor."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "PIN, NFC card, fingerprint, face or palm – as reported by the bridge."
+        },
+        "slot": {
+          "name": "Slot",
+          "description": "Slot number as the bridge reports it on an unlock (e.g. \"PIN 0\")."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Name of the person (empty = \"Person\" select)."
+        },
+        "what": {
+          "name": "What",
+          "description": "Finger, face, palm, PIN code or NFC card (empty = \"What\" select)."
+        }
+      }
     }
   },
   "selector": {
@@ -730,6 +771,15 @@
         "open": "Opened",
         "denied": "Denied",
         "event_only": "Automation only"
+      }
+    },
+    "kind": {
+      "options": {
+        "pin": "PIN code",
+        "nfc": "NFC card",
+        "fingerprint": "Fingerprint",
+        "face": "Face",
+        "palm": "Palm"
       }
     }
   },

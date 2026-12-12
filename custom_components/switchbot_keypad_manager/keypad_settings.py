@@ -354,6 +354,8 @@ class ScheduleDays(_ScheduleEntity, SelectEntity):
 
 
 def setting_entities(platform: str, m) -> list:
+    if m.events_only:   # Keypad Touch: settings unknown
+        return []
     if platform == "time":
         return [ScheduleTime(m, n, f, i) for n in range(SLOTS)
                 for f, i in (("from", "mdi:clock-start"), ("until", "mdi:clock-end"))]

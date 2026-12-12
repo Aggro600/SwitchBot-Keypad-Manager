@@ -29,7 +29,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    BRIDGE_UNLOCK_EVENT, CONF_ADDRESS, CONF_BRIDGE, CONF_ENCRYPTION_KEY, CONF_KEY_ID, CONF_MODEL, CONF_PERSONS, DOMAIN, FACE, FINGERPRINT, PALM, KINDS, NFC, NO_ENTRY, PIN,
+    BRIDGE_UNLOCK_EVENT, CONF_ADDRESS, CONF_BRIDGE, CONF_ENCRYPTION_KEY, CONF_KEY_ID, CONF_MODEL, CONF_PERSONS, CONF_TYPE, TYPE_EVENTS, DOMAIN, FACE, FINGERPRINT, PALM, KINDS, NFC, NO_ENTRY, PIN,
     RULE_OPTIONS, UNLOCKED_EVENT, VALIDITY_OPTIONS, WHAT_OPTIONS, WINDOW_DEFAULT, WINDOWS, DAY_NAMES,
 )
 from .keypad import DELETE as DELETE_CMD, SLOT_RANGE, Keypad, KeypadError, KeyRejected, NotStored
@@ -94,6 +94,15 @@ class Manager:
         self.cancel_event = asyncio.Event()
         self.keypad.before = self._bridge_pause
         self.keypad.after = self._bridge_resume
+
+    @property
+    def events_only(self) -> bool:
+        """Keypad without user management (Keypad Touch): only the bridge's unlock events, rules and approval."""
+        return self.entry.data.get(CONF_TYPE) == TYPE_EVENTS
+
+    def _no_management(self) -> None:
+        if self.events_only:
+            raise HomeAssistantError(self.t["err_events_only"])
 
     @property
     def bridge(self) -> str:
@@ -426,6 +435,7 @@ class Manager:
         return (now, end) if end else (None, None)
 
     async def enroll(self, person: str, what: str, validity: str = "permanent", pin: str | None = None) -> dict:
+        self._no_management()
         if self.running and not self.running.done():
             raise HomeAssistantError(self.t["err_running"])
         if not person:
@@ -506,6 +516,7 @@ class Manager:
 
     async def delete_unknown(self, kind: str) -> None:
         """Delete one credential of `kind` that has no entry in the list – on the keypad."""
+        self._no_management()
         kind_text = self.t["kind"][kind]
         protected = self._protected_slots(kind)
         candidates = [s for s in SLOT_RANGE[kind] if s not in protected]
@@ -525,6 +536,7 @@ class Manager:
 
     async def delete_all(self) -> None:
         """Delete every credential on the keypad and clear the list."""
+        self._no_management()
         self.cancel_event.clear()
         try:
             counts = await self.keypad.counts()
@@ -564,6 +576,12 @@ class Manager:
         entry = next((e for e in self.entries if e["id"] == entry_id), None)
         if entry is None:
             raise HomeAssistantError(self.t["err_entry"])
+        if self.events_only:   # nothing on the keypad to delete from here: remove the name from the list only
+            self.entries.remove(entry)
+            self.choice["entry"] = NO_ENTRY
+            await self.save()
+            await self.set_status("deleted", entry=self.label(entry))
+            return
         if entry.get("keypad_slot") is None:
             # assigned from an unlock and the slot mapping of this kind is not verified: try the likely slots and
             # check that the keypad count dropped
@@ -660,7 +678,31 @@ class Manager:
         await self.save()
         await self.set_status("assigned", entry=self.label(entry))
 
+    async def add_entry(self, kind: str, slot: int, person: str, what: str | None = None) -> dict:
+        """Name a credential slot by hand (e.g. "PIN 0 = John") - only in the list, no keypad command. For keypads
+        without user management (Keypad Touch) this is how slots get a person before their first unlock."""
+        if kind not in KINDS:
+            raise HomeAssistantError(f"Unknown kind {kind}")
+        if not person:
+            raise HomeAssistantError(self.t["err_person"])
+        what_kind, detail = WHAT_OPTIONS.get(what or "", (kind, ""))
+        if what_kind != kind:
+            detail = ""
+        self.entries = [e for e in self.entries if not (e["kind"] == kind and e["slot"] == slot)]
+        entry = self.new_entry(kind, slot, person, detail, source="manual", keypad_slot=keypad_slot_from_index(kind, slot))
+        self.entries.append(entry)
+        if person not in self.persons():
+            self.extra_persons.append(person)
+        if self.unassigned == {"kind": kind, "slot": slot}:
+            self.unassigned = None
+            self.last.update({"text": self.who(entry), "person": person, "detail": detail})
+        self.choice["entry"] = self.label(entry)
+        await self.save()
+        await self.set_status("assigned", entry=self.label(entry))
+        return {"entry": entry}
+
     async def sync(self) -> None:
+        self._no_management()
         await self.set_status("querying")
         try:
             self.counts = await self.keypad.counts()
@@ -765,6 +807,10 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         else:
             await m.delete(entry_id)
 
+    async def add_entry(m: Manager, call: ServiceCall):
+        return await m.add_entry(call.data["kind"], call.data["slot"], call.data.get("person") or m.current_person(),
+                                 call.data.get("what"))
+
     async def assign_last(m: Manager, call: ServiceCall) -> None:
         await m.assign_last(call.data.get("person") or m.current_person(), call.data.get("what") or m.choice["what"])
 
@@ -787,13 +833,14 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         "update": (update, {vol.Optional("entry_id"): cv.string, **person}),
         "delete": (delete, {vol.Optional("entry_id"): cv.string}),
         "assign_last": (assign_last, person),
+        "add_entry": (add_entry, {vol.Required("kind"): vol.In(list(KINDS)), vol.Required("slot"): vol.All(vol.Coerce(int), vol.Range(min=0, max=99)), **person}),
         "sync": (sync, {}),
         "delete_all": (delete_all, {}),
         "cancel": (cancel, {}),
     }
     for name, (work, fields) in services.items():
         async_register_admin_service(hass, DOMAIN, name, handler(work), vol.Schema({**base, **fields}),
-                                     SupportsResponse.OPTIONAL if name == "enroll" else SupportsResponse.NONE)
+                                     SupportsResponse.OPTIONAL if name in ("enroll", "add_entry") else SupportsResponse.NONE)
     return True
 
 
@@ -816,7 +863,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     manager = Manager(hass, entry)
     from .keypad_settings import KeypadSettings
     manager.settings = KeypadSettings(manager)
-    if not (entry.data.get(CONF_ADDRESS) and entry.data.get(CONF_KEY_ID) and entry.data.get(CONF_ENCRYPTION_KEY)):
+    if entry.data.get(CONF_TYPE) != TYPE_EVENTS and not (
+            entry.data.get(CONF_ADDRESS) and entry.data.get(CONF_KEY_ID) and entry.data.get(CONF_ENCRYPTION_KEY)):
         # set up with 1.x (through the SwitchBot integration): approval and unlock events keep working, enrolling and
         # deleting need the keypad address and key once -> re-authentication
         entry.async_start_reauth(hass)

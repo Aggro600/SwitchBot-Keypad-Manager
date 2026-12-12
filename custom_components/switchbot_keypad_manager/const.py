@@ -8,7 +8,9 @@ CONF_KEY_ID = "key_id"
 CONF_ENCRYPTION_KEY = "encryption_key"
 KEYPAD_MODELS = ("Keypad Vision", "Keypad Vision Pro")
 LOCK_MODELS = ("Lock Ultra", "Lock Ultra Max")   # lock settings (verified on a Lock Ultra and a Lock Ultra Max)
-CONF_TYPE = "type"                   # "lock" for a lock-settings entry, missing = keypad
+CONF_TYPE = "type"                   # "lock" for a lock-settings entry, "events" for an events-only keypad, missing = keypad
+TYPE_EVENTS = "events"               # keypad without user management (e.g. Keypad Touch): unlock events of the bridge only
+EVENT_MODELS = ("Keypad Touch", "Keypad")   # keypads the bridge supports, but whose management commands are unknown
 CONF_BRIDGE = "bridge"               # "bridge" value in the keypad bridge event (ESPHome device name)
 CONF_PERSONS = "persons"             # person.* entities offered in the person selection
 CONF_AUTO_READ = "auto_read"         # read settings on start / every 12 h (off = only on the button or after a change)

@@ -44,7 +44,8 @@
         "title": "Was möchtest du hinzufügen?",
         "menu_options": {
           "keypad": "Keypad Vision (Pro) – Benutzerverwaltung",
-          "lock": "Lock Ultra (Max) – Einstellungen (Geschwindigkeit, Ton, Auto-Verriegeln, Nachtmodus …)"
+          "lock": "Lock Ultra (Max) – Einstellungen (Geschwindigkeit, Ton, Auto-Verriegeln, Nachtmodus …)",
+          "events": "Keypad Touch / Keypad – nur Ereignisse über die Bridge (ohne Benutzerverwaltung)"
         }
       },
       "lock": {
@@ -53,6 +54,16 @@
         "data": {
           "address": "Schloss",
           "name": "Name (optional)"
+        }
+      },
+      "events": {
+        "title": "Keypad ohne Benutzerverwaltung",
+        "description": "Für Keypads, die die Keypad-Bridge unterstützt, deren Benutzerverwaltung aber unbekannt ist (Keypad Touch). Zugänge legst du weiter in der SwitchBot-App an. Hier gibst du den Plätzen Namen – danach funktionieren letzte Entsperrung, Regeln und Freigabe. Kein Schlüssel und keine Bluetooth-Verbindung nötig.",
+        "data": {
+          "model": "Keypad",
+          "bridge": "Keypad-Bridge (ESPHome-Gerät)",
+          "name": "Name (optional)",
+          "persons": "Personen in der Auswahl"
         }
       }
     },
@@ -692,6 +703,36 @@
           "description": "Statt Keypad: eine beliebige Entität des Keypads, z. B. der Status-Sensor."
         }
       }
+    },
+    "add_entry": {
+      "name": "Platz benennen",
+      "description": "Ordnet einem Platz von Hand eine Person zu, z. B. PIN 0 = Max (nur in der Liste, kein Befehl ans Keypad). Gedacht für Keypads ohne Benutzerverwaltung (Keypad Touch). Nur für Administratoren.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Keypad",
+          "description": "Nur bei mehreren Keypads nötig."
+        },
+        "entity_id": {
+          "name": "Keypad-Entität",
+          "description": "Statt Keypad: eine beliebige Entität des Keypads, z. B. der Status-Sensor."
+        },
+        "kind": {
+          "name": "Art",
+          "description": "PIN, NFC-Karte, Finger, Gesicht oder Handfläche – wie von der Bridge gemeldet."
+        },
+        "slot": {
+          "name": "Platz",
+          "description": "Platznummer, wie sie die Bridge bei einer Entsperrung meldet (z. B. „PIN 0“)."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Name der Person (leer = Auswahl „Person“)."
+        },
+        "what": {
+          "name": "Was",
+          "description": "Finger, Gesicht, Handfläche, PIN-Code oder NFC-Karte (leer = Auswahl „Was“)."
+        }
+      }
     }
   },
   "selector": {
@@ -730,6 +771,15 @@
         "open": "Geöffnet",
         "denied": "Abgelehnt",
         "event_only": "Nur Automation"
+      }
+    },
+    "kind": {
+      "options": {
+        "pin": "PIN-Code",
+        "nfc": "NFC-Karte",
+        "fingerprint": "Finger",
+        "face": "Gesicht",
+        "palm": "Handfläche"
       }
     }
   },

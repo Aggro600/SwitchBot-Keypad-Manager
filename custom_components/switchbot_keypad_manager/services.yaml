@@ -107,3 +107,34 @@ cancel:
       selector:
         entity:
           integration: switchbot_keypad_manager
+add_entry:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: switchbot_keypad_manager
+    entity_id:
+      selector:
+        entity:
+          integration: switchbot_keypad_manager
+    kind:
+      required: true
+      selector:
+        select:
+          translation_key: kind
+          options: ["pin", "nfc", "fingerprint", "face", "palm"]
+    slot:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 99
+          mode: box
+    person:
+      selector:
+        text:
+    what:
+      selector:
+        select:
+          translation_key: what
+          options: ["thumb_right", "index_right", "middle_right", "ring_right", "little_right", "thumb_left", "index_left", "middle_left", "ring_left", "little_left", "face", "palm_right", "palm_left", "pin_custom", "nfc_card"]

@@ -16,7 +16,7 @@ SENSORS = {
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    if entry.data.get("type") == "lock":
+    if entry.data.get("type") in ("lock", "events"):   # events: Keypad Touch, no advertisements read
         return
     async_add_entities(AdvBinary(entry.runtime_data, key, cls) for key, cls in SENSORS.items())
 

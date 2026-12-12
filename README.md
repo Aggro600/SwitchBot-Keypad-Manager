@@ -44,6 +44,9 @@ fingerprints, faces, palms, PIN codes and NFC cards, see *who* unlocked *how*, a
   **night mode** (from/until, speed, sound, lock at start, full/half lock, auto-lock, auto-unlock).
 - **Selection only** – everything works with dropdowns and action buttons; free text is optional (new person name).
 - Several keypads: add the integration once per keypad.
+- **Keypad Touch / Keypad (events only)** – keypads the bridge supports, but whose user management is unknown, can be
+  added without key and Bluetooth connection. Keep adding credentials in the SwitchBot app; in Home Assistant you give the
+  slots names – then *last unlock*, rules and approval work. See [Keypad Touch](#keypad-touch-events-only).
 
 ## How it works
 
@@ -243,6 +246,23 @@ Read settings automatically*. Every setting was verified on hardware (Keypad Vis
 change, read back, restore). A sections example with both is in [docs/dashboard.yaml](docs/dashboard.yaml)
 (English UI); a German settings view is in [docs/settings-view.de.yaml](docs/settings-view.de.yaml).
 
+## Keypad Touch (events only)
+
+The [switchbot-keypad-bridge](https://github.com/pierluigizagaria/switchbot-keypad-bridge) also works with the
+**Keypad Touch** and the older **Keypad**. Their commands for managing users are unknown, so for them the integration
+offers an *events only* mode:
+
+1. Set up the bridge for the Keypad Touch as described by its author.
+2. *Add integration → SwitchBot Keypad Manager → Keypad Touch / Keypad – events via the bridge only*, pick the model,
+   the bridge and the people. No key and no Bluetooth connection are needed.
+3. Add PINs, fingerprints and NFC cards in the SwitchBot app as before.
+4. Give the slots a person: unlock once and run *Assign last unlock*, or name a slot directly with
+   `switchbot_keypad_manager.add_entry` (`kind`, `slot`, `person`, optional `what`) – e.g. PIN 0 = John.
+
+Available: last-unlock sensor, logbook entry and event, person / entry / unknown rules with time windows, approval and
+the bridge fallback. Not available: enrolling, deleting on the keypad, sync, keypad settings, battery and alarms.
+*Delete* only removes the name from the list.
+
 ## Actions and event
 
 All actions are **administrator only** (a non-admin user gets *Unauthorized*). Pick the keypad with
@@ -257,6 +277,8 @@ dashboard button needs no data besides the keypad.
   *Unknown – …* selection the person is marked and assigned on the next unlock of that kind.
 - `switchbot_keypad_manager.delete` – `entry_id` (from the `entries` attribute); deletes on the keypad and in the list.
 - `switchbot_keypad_manager.assign_last` – assigns the last unknown unlock to `person` / `what`.
+- `switchbot_keypad_manager.add_entry` – names a slot by hand: `kind` (`pin`, `nfc`, `fingerprint`, `face`, `palm`),
+  `slot` (as reported by the bridge), `person`, optional `what`. List only, no keypad command (meant for the Keypad Touch).
 - `switchbot_keypad_manager.sync`, `switchbot_keypad_manager.delete_all`, `switchbot_keypad_manager.cancel`
 
 ```yaml

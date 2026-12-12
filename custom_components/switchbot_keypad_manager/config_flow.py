@@ -19,7 +19,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
     CONF_ADDRESS, CONF_AUTO_READ, CONF_BRIDGE, CONF_ENCRYPTION_KEY, CONF_KEY_ID, CONF_MODEL, CONF_PERSONS, CONF_TYPE, DOMAIN, KEYPAD_MODELS,
-    LOCK_MODELS,
+    LOCK_MODELS, EVENT_MODELS, TYPE_EVENTS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -93,7 +93,7 @@ class KeypadManagerConfigFlow(ConfigFlow, domain=DOMAIN):
 
     # ---------- 0. what to add ----------
     async def async_step_user(self, user_input=None) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="user", menu_options=["keypad", "lock"])
+        return self.async_show_menu(step_id="user", menu_options=["keypad", "events", "lock"])
 
     # ---------- lock settings ----------
     async def async_step_lock(self, user_input=None) -> ConfigFlowResult:
@@ -114,6 +114,29 @@ class KeypadManagerConfigFlow(ConfigFlow, domain=DOMAIN):
                 options=[selector.SelectOptionDict(value=a, label=f"{m} ({a})") for a, m in choices.items()],
                 mode=selector.SelectSelectorMode.DROPDOWN)),
             vol.Optional("name"): selector.TextSelector()}))
+
+    # ---------- keypad without user management (Keypad Touch): bridge events only ----------
+    async def async_step_events(self, user_input=None) -> ConfigFlowResult:
+        """No Bluetooth connection and no key: the bridge reports method + slot, names come from the user."""
+        bridges = sorted({str(e.data["device_name"]) for e in self.hass.config_entries.async_entries("esphome")
+                          if e.data.get("device_name")})
+        if user_input is not None:
+            await self.async_set_unique_id(f"{TYPE_EVENTS}_{user_input[CONF_BRIDGE]}")
+            self._abort_if_unique_id_configured()
+            data = {CONF_TYPE: TYPE_EVENTS, CONF_MODEL: user_input[CONF_MODEL], CONF_BRIDGE: user_input[CONF_BRIDGE],
+                    **({CONF_PERSONS: user_input[CONF_PERSONS]} if user_input.get(CONF_PERSONS) else {})}
+            return self.async_create_entry(title=user_input.get("name") or user_input[CONF_MODEL], data=data)
+        default_persons = [s.entity_id for s in self.hass.states.async_all("person")
+                           if s.attributes.get("device_trackers")]
+        return self.async_show_form(step_id="events", data_schema=vol.Schema({
+            vol.Required(CONF_MODEL, default=EVENT_MODELS[0]): selector.SelectSelector(selector.SelectSelectorConfig(
+                options=list(EVENT_MODELS), mode=selector.SelectSelectorMode.DROPDOWN)),
+            vol.Required(CONF_BRIDGE, default=bridges[0] if len(bridges) == 1 else vol.UNDEFINED):
+                selector.SelectSelector(selector.SelectSelectorConfig(
+                    options=bridges, custom_value=True, mode=selector.SelectSelectorMode.DROPDOWN)),
+            vol.Optional("name"): selector.TextSelector(),
+            vol.Optional(CONF_PERSONS, default=default_persons): _person_selector(),
+        }))
 
     # ---------- 1. keypad + bridge + persons ----------
     async def async_step_keypad(self, user_input=None) -> ConfigFlowResult:
@@ -243,8 +266,10 @@ class KeypadManagerOptionsFlow(OptionsFlow):
         bridge = self.config_entry.options.get(CONF_BRIDGE) or self.config_entry.data.get(CONF_BRIDGE, "")
         bridges = sorted({str(e.data["device_name"]) for e in self.hass.config_entries.async_entries("esphome")
                           if e.data.get("device_name")} | {bridge})
-        return self.async_show_form(step_id="init", data_schema=vol.Schema({
+        fields = {
             vol.Required(CONF_BRIDGE, default=bridge): selector.SelectSelector(selector.SelectSelectorConfig(
                 options=bridges, custom_value=True, mode=selector.SelectSelectorMode.DROPDOWN)),
-            vol.Optional(CONF_PERSONS, default=current): _person_selector(),
-            auto: bool}))
+            vol.Optional(CONF_PERSONS, default=current): _person_selector()}
+        if self.config_entry.data.get(CONF_TYPE) != TYPE_EVENTS:   # Keypad Touch: no settings to read
+            fields[auto] = bool
+        return self.async_show_form(step_id="init", data_schema=vol.Schema(fields))
