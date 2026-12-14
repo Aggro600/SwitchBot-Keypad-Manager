@@ -25,6 +25,13 @@ ENROLL_SECONDS = 90
 # slot ranges tried when the slot is unknown (fingerprints are stored from slot 10 on)
 SLOT_RANGE = {PIN: range(0, 100), NFC: range(0, 100), FINGERPRINT: range(10, 110), FACE: range(0, 30),
               PALM: range(0, 30)}
+# Bridge pause (issue #7): the bridge lets go of the keypad for PAUSE_SECONDS; a running workflow renews it every
+# REPAUSE_SECONDS. Short, so a stuck workflow never blocks the keypad for long.
+PAUSE_SECONDS = 60
+REPAUSE_SECONDS = 30
+# Quick queries (sync, counts after an action): give up after this long - a sleeping keypad does not answer, and the
+# connection attempts would keep a shared Bluetooth adapter busy (issue #7, lock "unavailable" meanwhile)
+QUICK_SECONDS = 20
 DELETE = {PIN: "570F520205", NFC: "570F520304", FINGERPRINT: "570F520403", FACE: "570F520503", PALM: "570F520603"}
 
 
@@ -110,7 +117,7 @@ class Keypad:
         """Send a command; a 'busy' (09) reply is retried. retry = PySwitchbot's own retries (None = its default)."""
         if self.before is not None:
             now = time.monotonic()
-            if self._paused_at is None or now - self._paused_at > 60:
+            if self._paused_at is None or now - self._paused_at > REPAUSE_SECONDS:
                 first = self._paused_at is None
                 self._paused_at = now
                 await self.before(first)
@@ -160,8 +167,17 @@ class Keypad:
         except Exception:  # noqa: BLE001
             return None
 
-    async def counts(self) -> dict[str, int]:
-        data = await self.command("570F530100")
+    async def counts(self, quick: bool = False) -> dict[str, int]:
+        """Stored credentials per kind. quick: few attempts and at most QUICK_SECONDS (sync, after an action)."""
+        if quick:
+            try:
+                async with asyncio.timeout(QUICK_SECONDS):
+                    data = await self.command("570F530100", attempts=2, retry=1)
+            except TimeoutError as err:
+                raise KeypadError("Keypad does not answer – it may be asleep. Wake it up (step in front of it or "
+                                  "press a key) and try again") from err
+        else:
+            data = await self.command("570F530100")
         if data in (b"\x04", b"\x05"):
             raise KeyRejected("The keypad rejects the encryption key (keypad reset or re-added?) – re-authenticate")
         if data[0] != 1 or len(data) < 6:
@@ -170,6 +186,11 @@ class Keypad:
         if len(data) >= 8:
             result[FACE] = data[6]
             result[PALM] = data[7]
+        # Plausibility (issue #7): a corrupt or stray reply once gave "PIN 47, NFC 134, palm 229" - more than the
+        # keypad can store. Never take such a reply over.
+        wrong = {k: v for k, v in result.items() if k in SLOT_RANGE and v > len(SLOT_RANGE[k])}
+        if wrong:
+            raise KeypadError(f"Implausible count reply {data.hex()} – ignored")
         return result
 
     async def nfc_exists(self, slot: int) -> bool:

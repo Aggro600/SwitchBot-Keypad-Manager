@@ -161,7 +161,7 @@ immediately, so a bridge with `approval:` never waits for its timeout.
 
 If the bridge keeps the keypad connected, Home Assistant cannot reach it to read settings, enroll or delete
 credentials. With this action the integration asks the bridge to let go of the keypad before every keypad action
-and to take it back right afterwards (at the latest after 2 minutes). While paused, unlocking with the keypad does
+and to take it back right afterwards (at the latest after 1 minute). While paused, unlocking with the keypad does
 not work – usually only for a few seconds. Needs `pause_keypad()` in the bridge – branch
 [`feat/keypad-pause`](https://github.com/Aggro600/switchbot-keypad-bridge/tree/feat/keypad-pause) of the fork (includes approval):
 

@@ -118,7 +118,7 @@ und Alarme. *Löschen* entfernt nur den Namen aus der Liste.
   Keypad (Einstellungen lesen, anlernen, löschen). Hat die Bridge die Aktion `keypad_pause` (Branch
   [`feat/keypad-pause`](https://github.com/Aggro600/switchbot-keypad-bridge/tree/feat/keypad-pause) des Forks, YAML im
   englischen README), gibt sie das Keypad vor jeder dieser Aktionen frei und nimmt es danach sofort zurück (spätestens
-  nach 2 Minuten). Währenddessen öffnet das Keypad nicht – meist nur ein paar Sekunden.
+  nach 1 Minute). Währenddessen öffnet das Keypad nicht – meist nur ein paar Sekunden.
 - Nach dem Neukoppeln das Keypad einmal stromlos machen.
 - Finger so oft auflegen, bis das Keypad selbst fertig meldet; die Integration prüft danach die Zählung im Keypad.
 - Zu viele Fehlversuche sperren das Keypad eine Weile (Aussperr-Alarm der SwitchBot-Integration).

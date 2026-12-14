@@ -32,7 +32,7 @@ from .const import (
     BRIDGE_UNLOCK_EVENT, CONF_ADDRESS, CONF_BRIDGE, CONF_ENCRYPTION_KEY, CONF_KEY_ID, CONF_MODEL, CONF_PERSONS, CONF_TYPE, TYPE_EVENTS, DOMAIN, FACE, FINGERPRINT, PALM, KINDS, NFC, NO_ENTRY, PIN,
     RULE_OPTIONS, UNLOCKED_EVENT, VALIDITY_OPTIONS, WHAT_OPTIONS, WINDOW_DEFAULT, WINDOWS, DAY_NAMES,
 )
-from .keypad import DELETE as DELETE_CMD, SLOT_RANGE, Keypad, KeypadError, KeyRejected, NotStored
+from .keypad import DELETE as DELETE_CMD, PAUSE_SECONDS, SLOT_RANGE, Keypad, KeypadError, KeyRejected, NotStored
 from .texts import detail_text, texts
 
 _LOGGER = logging.getLogger(__name__)
@@ -408,7 +408,7 @@ class Manager:
 
     async def _bridge_pause(self, first: bool) -> None:
         """Before talking to the keypad: the bridge drops its keypad connection for up to 120 s."""
-        if await self._bridge_call(120) and first:
+        if await self._bridge_call(PAUSE_SECONDS) and first:
             _LOGGER.debug("%s: keypad bridge paused", self.entry.title)
             await asyncio.sleep(2)   # let the keypad notice the disconnect and advertise again
 
@@ -704,17 +704,20 @@ class Manager:
     async def sync(self) -> None:
         self._no_management()
         await self.set_status("querying")
-        try:
-            self.counts = await self.keypad.counts()
-        except KeyRejected as err:
-            self.entry.async_start_reauth(self.hass)
-            await self.set_status("error", err=str(err))
-            raise
-        except KeypadError as err:
-            await self.set_status("error", err=str(err))
-            raise
-        finally:
-            await self.keypad.release()
+        # One keypad workflow at a time (issue #7: a second one started a second bridge pause, and the first release
+        # never resumed the bridge); quick query that gives up if the keypad sleeps; the bridge is always resumed
+        async with self.keypad.lock:
+            try:
+                self.counts = await self.keypad.counts(quick=True)
+            except KeyRejected as err:
+                self.entry.async_start_reauth(self.hass)
+                await self.set_status("error", err=str(err))
+                raise
+            except KeypadError as err:
+                await self.set_status("error", err=str(err))
+                raise
+            finally:
+                await self.keypad.release()
         await self.save()
         diff = self.unassigned_counts()
         if diff:
@@ -723,10 +726,14 @@ class Manager:
             await self.set_status("sync_ok")
 
     async def _refresh_counts(self) -> None:
-        try:
-            self.counts = await self.keypad.counts()
-        except KeypadError:
-            pass
+        """Counts after an action - quick, and the bridge is resumed afterwards (issue #7: it stayed paused)."""
+        async with self.keypad.lock:
+            try:
+                self.counts = await self.keypad.counts(quick=True)
+            except KeypadError as err:
+                _LOGGER.debug("%s: counts not refreshed: %s", self.entry.title, err)
+            finally:
+                await self.keypad.release()
         await self.save()
 
     def cancel(self) -> None:
