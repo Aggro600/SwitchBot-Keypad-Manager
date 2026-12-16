@@ -33,7 +33,9 @@ class LastUnlock(KeypadEntity, SensorEntity):
             return None
         when = dt_util.parse_datetime(last["time"]).strftime("%d.%m. %H:%M")
         text = f"{last['text']} {self.manager.t['via']} {last['kind_text']} · {when}"
-        if last.get("decision") == "event_only":
+        if last.get("unlocks_off"):
+            text += f" ({self.manager.t['unlocks_off']})"
+        elif last.get("decision") == "event_only":
             text += f" ({self.manager.t['event_only']})"
         elif last.get("allowed") is False:
             text += f" ({self.manager.t['denied']})"
@@ -59,7 +61,7 @@ class Credentials(KeypadEntity, SensorEntity):
         m = self.manager
         ordered = sorted(m.entries, key=lambda e: (e["person"], e["kind"], e["slot"]))
         return {
-            "entries": [{"id": e["id"], "label": m.label(e), "effective_rule": m.decide(e)[1], "decision_now": m.decide(e)[0],
+            "entries": [{"id": e["id"], "label": m.label(e), "effective_rule": m.decide(e)[1], "decision_now": m.decide(e)[0] if m.unlocks_allowed else "denied",
                          "person": e["person"], "detail": e.get("detail", ""), "kind": e["kind"],
                          "slot": e["slot"], "keypad_slot": e.get("keypad_slot"), "rule": e.get("rule") or "inherit",
                          "windows": [dict(w) for w in m.windows(e)], "fallback": e.get("fallback", True), "valid_until": e.get("valid_until"), "source": e.get("source")}
@@ -72,6 +74,7 @@ class Credentials(KeypadEntity, SensorEntity):
             "person_rules": dict(m.rules),
             "unknown_rule": m.unknown_rule,
             "approval": m.approval,
+            "unlocks_allowed": m.unlocks_allowed,
         }
 
 

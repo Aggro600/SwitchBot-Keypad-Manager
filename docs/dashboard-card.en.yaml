@@ -120,8 +120,10 @@ cards:
       attribute: pin
       name: New PIN code
       icon: mdi:dialpad
-  - entity: switch.front_door_approve_unlocks
-    name: Approve unlocks
+  - entity: switch.front_door_allow_unlocks
+    name: Allow unlocks
+  - entity: switch.front_door_check_unlocks   # installed before 3.3.0: switch.front_door_approve_unlocks
+    name: Check unlocks
   - entity: select.front_door_rule_for_the_person
     name: Rule for the selected person
   - entity: select.front_door_rule_for_unknown_credentials
@@ -200,7 +202,7 @@ cards:
     \ when someone is home','time_window':'Time window','inherit':'Same as the person'} %}{% set R={'always':'the door opens','blocked':'the door stays locked (denied)','event_only':'the door stays locked\
     \ – only your automations run','daytime':'opens only 6:00–22:00','weekdays':'opens only on weekdays 7:00–19:00','someone_home':'opens only when someone is home','time_window':'opens only within the\
     \ time windows'} %}{% set sel=states('select.front_door_entry') %}{% set fm=state_attr(s,'fallback_mode') %}{% set e=(state_attr(s,'entries') or [])|selectattr('label','eq',sel)|list|first %}### What\
-    \ happens with this credential?\n{% if not is_state('switch.front_door_approve_unlocks','on') %}**Approve unlocks is off:** the bridge opens immediately for every recognised credential. The rules apply\
+    \ happens with this credential?\n{% if state_attr(s,'unlocks_allowed') == false %}**Allow unlocks is off:** the bridge refuses every keypad unlock, whatever the rules – also without Home Assistant.\n{% elif not is_state('switch.front_door_check_unlocks','on') %}**Check unlocks is off:** the bridge opens immediately for every recognised credential. The rules apply\
     \ once you switch it on.\n{% elif e %}**{{ e.label }}**  \nRule of the entry: *{{ N[e.rule] }}*{% if e.rule=='inherit' %} → so the rule of **{{ e.person }}**: *{{ N[e.effective_rule] }}*{% endif %}\
     \  \n➜ **{{ R[e.effective_rule] }}**{% if e.effective_rule in ['daytime','weekdays','someone_home','time_window'] %} – right now: {{ 'opens' if e.decision_now=='open' else 'stays locked' }}{% endif\
     \ %}  \nWithout Home Assistant (fallback): {{ 'the bridge opens itself' if fm=='all' or (fm=='allowed' and e.fallback) else 'the door stays locked' }}\n{% elif sel not in ['none','unknown','unavailable']\
@@ -213,7 +215,7 @@ cards:
     **Delete:** select an entry → *Delete* – always on the keypad *and* in the list, also *Unknown – …* (Home Assistant finds the slot itself). *Delete everything* asks first. All buttons are admin-only actions.
     **Without a name:** unlock with it → choose person/what → *Assign*.
 
-    **Which rule applies?** (only with *Approve unlocks* on; off = the bridge always opens immediately)
+    **Which rule applies?** (only with *Check unlocks* on; off = the bridge always opens immediately)
     1. Entry with its own rule → that rule.
     2. Entry set to *Same as the person* → the **person's rule** (select the person → *Rule for the selected person*; default *Always*).
     3. Credential without a name → *Rule for credentials without a name*.

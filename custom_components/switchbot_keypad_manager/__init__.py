@@ -81,7 +81,8 @@ class Manager:
         self.last: dict = {}
         self.rules: dict[str, str] = {}          # person -> rule
         self.unknown_rule = "always"              # rule for credentials without a person
-        self.approval = False                     # approve/deny unlocks via the bridge
+        self.approval = False                     # check each unlock against the rules (bridge approval)
+        self.unlocks_allowed = True               # off: the bridge denies every keypad unlock (needs bridge approval)
         self.fallback_mode = "all"                # bridge fallback without HA: all | allowed | none
         self._pushed_fallback: tuple | None = None
         self.unassigned: dict | None = None       # last unlock without a matching entry
@@ -129,6 +130,7 @@ class Manager:
         self.rules = data.get("rules", {})
         self.unknown_rule = data.get("unknown_rule", "always")
         self.approval = data.get("approval", False)
+        self.unlocks_allowed = data.get("unlocks_allowed", True)
         self.fallback_mode = data.get("fallback_mode", "all")
         self.pending = data.get("pending", {})
 
@@ -136,13 +138,15 @@ class Manager:
         await self.store.async_save({
             "entries": self.entries, "persons": self.extra_persons, "last": self.last, "counts": self.counts,
             "rules": self.rules, "unknown_rule": self.unknown_rule, "approval": self.approval,
-            "fallback_mode": self.fallback_mode, "pending": self.pending})
+            "unlocks_allowed": self.unlocks_allowed, "fallback_mode": self.fallback_mode, "pending": self.pending})
         self.notify_entities()
         self.push_fallback()
 
     # ---------- fallback policy on the bridge ----------
     def fallback_policy(self) -> tuple[int, str]:
-        """(mode, allow list) for the bridge: 0 all, 1 only allowed entries, 2 none."""
+        """(mode, allow list) for the bridge: 0 all, 1 only allowed entries, 2 none (also while unlocks are off)."""
+        if not self.unlocks_allowed:
+            return 2, ""
         mode = {"all": 0, "allowed": 1, "none": 2}.get(self.fallback_mode, 0)
         allow = ",".join(f"{e['kind']}:{e['slot']}" for e in self.entries if e.get("fallback", True))
         return mode, allow
@@ -268,10 +272,13 @@ class Manager:
         elif not match.get("seen"):
             match["seen"] = True
         decision, rule = self.decide(match)
+        if not self.unlocks_allowed:
+            decision = "denied"                   # "Allow unlocks" off: nobody opens, whatever the rules say
+        gate = self.approval or not self.unlocks_allowed
         allowed = decision == "open"
-        # Always answer a bridge with approval: with "Approve unlocks" off every unlock is approved, otherwise the
+        # Always answer a bridge with approval: with "Check unlocks" off every unlock is approved, otherwise the
         # bridge would wait for its timeout and apply the fallback policy (possibly "nobody").
-        self._answer_bridge(allowed if self.approval else True, kind, slot)
+        self._answer_bridge(allowed if gate else True, kind, slot)
         kind_text = self.t["kind"].get(kind, kind)
         if match:
             text = self.who(match)
@@ -279,17 +286,20 @@ class Manager:
         else:
             text = f"{self.t['unknown']} ({kind_text} {slot})"
             self.unassigned = {"kind": kind, "slot": slot}
-        # decision: open | denied | event_only (only meaningful with approval on; without it the bridge always opens)
+        # decision: open | denied | event_only (only meaningful with checking on or unlocks off; otherwise the bridge
+        # always opens)
         self.last = {"person": match["person"] if match else None, "detail": (match.get("detail") or "") if match else "",
                      "text": text, "kind": kind, "kind_text": kind_text, "slot": slot, "rule": rule,
-                     "decision": decision if self.approval else "open",
-                     "allowed": allowed if self.approval else None, "time": dt_util.now().isoformat()}
+                     "decision": decision if gate else "open", "unlocks_off": not self.unlocks_allowed,
+                     "allowed": allowed if gate else None, "time": dt_util.now().isoformat()}
         self.hass.bus.async_fire(UNLOCKED_EVENT, {"keypad": self.entry.title, "config_entry_id": self.entry.entry_id,
                                                   "entry_id": match["id"] if match else None, **self.last})
         self.hass.async_create_task(self.save())
         if "logbook" in self.hass.config.components:
             message = f"{text} {self.t['via']} {kind_text}"
-            if self.approval and decision != "open":
+            if not self.unlocks_allowed:
+                message += f" ({self.t['unlocks_off']})"
+            elif self.approval and decision != "open":
                 message += f" ({self.t[decision]})"
             self.hass.async_create_task(self.hass.services.async_call(
                 "logbook", "log", {"name": self.entry.title, "message": message}))
@@ -319,6 +329,10 @@ class Manager:
         return entry
 
     # ---------- approval rules ----------
+    def can_block(self) -> bool:
+        """The bridge offers approval (approve/deny actions), so unlocks can be refused."""
+        return self.hass.services.has_service("esphome", f"{self.bridge.replace('-', '_')}_deny_unlock")
+
     def decide(self, entry: dict | None) -> tuple[str, str]:
         """Decision for an unlock: ('open' | 'denied' | 'event_only', effective rule)."""
         if entry is None:
@@ -420,8 +434,8 @@ class Manager:
         """Approve or deny the waiting unlock; method/index let the bridge reject a late answer."""
         service = f"{self.bridge.replace('-', '_')}_{'approve' if allowed else 'deny'}_unlock"
         if not self.hass.services.has_service("esphome", service):
-            if self.approval:
-                _LOGGER.warning("Approval is on, but esphome.%s does not exist – see the README (bridge approval)",
+            if self.approval or not self.unlocks_allowed:
+                _LOGGER.warning("Check unlocks is on or unlocks are off, but esphome.%s does not exist – see the README (bridge approval)",
                                 service)
             return
         self.hass.async_create_task(self.hass.services.async_call(

@@ -66,6 +66,9 @@ fingerprints, faces, palms, PIN codes and NFC cards, see *who* unlocked *how*, a
   with Home Assistant) with the keypad's encryption key, talking through Home Assistant's Bluetooth – adapters and
   ESPHome Bluetooth proxies. The key is retrieved once with your SwitchBot account in the setup dialog (not stored)
   or entered manually. The SwitchBot integration is **not** needed.
+  **Don't add the keypad to the core SwitchBot integration** (or disable that entry): the keypad accepts only one
+  connection at a time, and the core integration keeps connecting while the keypad is awake – enrolment, keypad
+  settings and relayed unlocks then fail or come late (#10).
 - **Who unlocked** comes from the community ESPHome component
   [switchbot-keypad-bridge](https://github.com/pierluigizagaria/switchbot-keypad-bridge) by *pierluigizagaria*
   (not part of this repository). The keypad is linked to an ESP32 that impersonates a lock, reports every unlock
@@ -154,8 +157,15 @@ api:
         - lambda: 'id(keypad_bridge).set_fallback(mode, allow);'
 ```
 
-Then switch on **Approve unlocks** and set the rules. With the switch off the integration approves every unlock
-immediately, so a bridge with `approval:` never waits for its timeout.
+Then switch on **Check unlocks** and set the rules. With the switch off the integration approves every unlock
+immediately, so a bridge with `approval:` never waits for its timeout. (Up to 3.2.1 this switch was called *Approve
+unlocks*; its entity ID stays the same.)
+
+**Allow unlocks** is the master switch: off = the bridge refuses **every** keypad unlock, whatever the rules and
+*Check unlocks* say – also while Home Assistant is unreachable (the fallback is set to *nobody* until it is switched
+on again). Unlock events, *Last unlock* and the logbook keep working, so automations still see who tried. It needs a
+bridge with `approval:`; without it the switch can't be turned off. Unlike the keypad setting *Disable keypad*, the
+keypad itself keeps recognising faces and fingers.
 
 ### Bridge pause (optional)
 
@@ -190,14 +200,15 @@ The keypad always shows success – it does not wait for the lock.
 
 | Entity | Purpose |
 |---|---|
-| `sensor.…_last_unlock` | "Anna (right thumb) via Fingerprint · 08:15" – attributes `person`, `detail`, `kind`, `slot`, `allowed` |
-| `sensor.…_credentials` | number of entries – attributes `entries` (each with `label`, `rule`, `effective_rule`, `decision_now`, …), `list`, `on_keypad`, `unassigned`, `person_rules`, `unknown_rule`, `approval` |
+| `sensor.…_last_unlock` | "Anna (right thumb) via Fingerprint · 08:15" – attributes `person`, `detail`, `kind`, `slot`, `allowed`, `unlocks_off` |
+| `sensor.…_credentials` | number of entries – attributes `entries` (each with `label`, `rule`, `effective_rule`, `decision_now`, …), `list`, `on_keypad`, `unassigned`, `person_rules`, `unknown_rule`, `approval`, `unlocks_allowed` |
 | `sensor.…_status` | what to do / result of the last action |
 | `select.…_person`, `…_what`, `…_validity` | choices for enrolling |
 | `select.…_entry` | entry to delete |
 | `select.…_rule_for_the_person`, `…_rule_for_unknown_credentials` | approval rules |
 | `select.…_rule_for_the_entry`, `time.…_time_window_from` / `…_until`, `select.…_time_window_days` (+ `…_2_…`, `…_3_…`) | rule and time window of the entry selected in *Entry* |
-| `switch.…_approve_unlocks` | approval on/off |
+| `switch.…_approve_unlocks` | *Check unlocks*: rules on/off (ID from before the rename) |
+| `switch.…_allow_unlocks` | *Allow unlocks*: off = no keypad unlock opens the door |
 | `select.…_fallback_without_home_assistant`, `select.…_fallback_for_the_entry` | fallback policy: all / only allowed entries / nobody, and per entry |
 | `text.…_new_person_optional` | optional: add a person by name |
 | `sensor.…_battery`, `binary_sensor.…_charging` | battery level and charging, from the keypad's advertisements |

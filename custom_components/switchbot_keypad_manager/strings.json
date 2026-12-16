@@ -409,7 +409,10 @@
     },
     "switch": {
       "approval": {
-        "name": "Approve unlocks"
+        "name": "Check unlocks"
+      },
+      "unlocks_allowed": {
+        "name": "Allow unlocks"
       },
       "light": {
         "name": "LED light"

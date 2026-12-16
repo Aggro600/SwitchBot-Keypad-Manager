@@ -120,8 +120,10 @@ cards:
       attribute: pin
       name: Neuer PIN-Code
       icon: mdi:dialpad
-  - entity: switch.keypad_haustur_entsperren_freigeben
-    name: Entsperren freigeben
+  - entity: switch.keypad_haustur_entsperren_erlaubt
+    name: Entsperren erlaubt
+  - entity: switch.keypad_haustur_entsperrungen_prufen   # eingerichtet vor 3.3.0: switch.keypad_haustur_entsperren_freigeben
+    name: Entsperrungen prüfen
   - entity: select.keypad_haustur_regel_fur_die_person
     name: Regel für die gewählte Person
   - entity: select.keypad_haustur_regel_fur_unbekannte_zugange
@@ -200,7 +202,7 @@ cards:
     \ wenn jemand zu Hause ist','time_window':'Zeitfenster','inherit':'Wie die Person'} %}{% set R={'always':'Tür öffnet','blocked':'Tür bleibt zu (abgelehnt)','event_only':'Tür bleibt zu – es laufen nur\
     \ deine Automationen','daytime':'öffnet nur 6–22 Uhr','weekdays':'öffnet nur werktags 7–19 Uhr','someone_home':'öffnet nur, wenn jemand zu Hause ist','time_window':'öffnet nur in den Zeitfenstern'}\
     \ %}{% set sel=states('select.keypad_haustur_eintrag') %}{% set fm=state_attr(s,'fallback_mode') %}{% set e=(state_attr(s,'entries') or [])|selectattr('label','eq',sel)|list|first %}### Was passiert\
-    \ bei diesem Zugang?\n{% if not is_state('switch.keypad_haustur_entsperren_freigeben','on') %}**Entsperren freigeben ist aus:** Die Bridge öffnet bei jedem erkannten Zugang sofort. Die Regeln gelten\
+    \ bei diesem Zugang?\n{% if state_attr(s,'unlocks_allowed') == false %}**Entsperren erlaubt ist aus:** Die Bridge lehnt jedes Entsperren am Keypad ab, egal welche Regel – auch ohne Home Assistant.\n{% elif not is_state('switch.keypad_haustur_entsperrungen_prufen','on') %}**Entsperrungen prüfen ist aus:** Die Bridge öffnet bei jedem erkannten Zugang sofort. Die Regeln gelten\
     \ erst, wenn du es einschaltest.\n{% elif e %}**{{ e.label }}**  \nRegel des Eintrags: *{{ N[e.rule] }}*{% if e.rule=='inherit' %} → also die Regel von **{{ e.person }}**: *{{ N[e.effective_rule] }}*{%\
     \ endif %}  \n➜ **{{ R[e.effective_rule] }}**{% if e.effective_rule in ['daytime','weekdays','someone_home','time_window'] %} – gerade: {{ 'öffnet' if e.decision_now=='open' else 'bleibt zu' }}{% endif\
     \ %}  \nOhne Home Assistant (Notweg): {{ 'Bridge öffnet selbst' if fm=='all' or (fm=='allowed' and e.fallback) else 'Tür bleibt zu' }}\n{% elif sel not in ['none','unknown','unavailable'] %}**{{ sel\
@@ -213,7 +215,7 @@ cards:
     **Löschen:** Eintrag wählen → *Löschen* – immer im Keypad *und* in der Liste, auch *Unbekannt – …* (Home Assistant sucht den Platz selbst). *Alles löschen* fragt vorher nach. Alle Knöpfe sind Admin-Aktionen.
     **Ohne Namen:** damit entsperren → Person/Was wählen → *Zuordnen*.
 
-    **Welche Regel gilt?** (nur bei *Entsperren freigeben* = an; aus = die Bridge öffnet immer sofort)
+    **Welche Regel gilt?** (nur bei *Entsperrungen prüfen* = an; aus = die Bridge öffnet immer sofort)
     1. Eintrag mit eigener Regel → diese.
     2. Eintrag auf *Wie die Person* → die **Regel der Person** (Person wählen → *Regel für die gewählte Person*; ohne Einstellung *Immer*).
     3. Zugang ohne Namen → *Regel für Zugänge ohne Namen*.

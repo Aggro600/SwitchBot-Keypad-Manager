@@ -73,6 +73,15 @@ Die Bridge-Konfiguration (Ereignis mit `bridge`, Freigabe mit `approval:` und de
 `deny_unlock`) steht im [englischen README](README.md#keypad-bridge-configuration). Die Freigabe ist beim Bridge-Autor als [Pull Request #56](https://github.com/pierluigizagaria/switchbot-keypad-bridge/pull/56) eingereicht; bis zur Übernahme den Zweig `feat/home-assistant-approval` aus [diesem Fork](https://github.com/Aggro600/switchbot-keypad-bridge/tree/feat/home-assistant-approval) verwenden. In den ESPHome-Optionen der Bridge
 *„Dem Gerät erlauben, Home-Assistant-Aktionen auszuführen“* einschalten.
 
+Zwei Schalter je Keypad:
+
+- **Entsperrungen prüfen** (bis 3.2.1 *Entsperren freigeben*, die Entitäts-ID bleibt): an = die Regeln entscheiden über
+  jedes Entsperren; aus = jedes erkannte Entsperren wird sofort freigegeben.
+- **Entsperren erlaubt**: aus = die Bridge lehnt **jedes** Entsperren am Keypad ab, egal was die Regeln sagen – auch wenn
+  Home Assistant nicht erreichbar ist (Notweg steht dann auf *niemand*). Meldungen, *Zuletzt entsperrt* und Logbuch
+  laufen weiter. Braucht eine Bridge mit `approval:`, sonst lässt sich der Schalter nicht ausschalten. Anders als die
+  Keypad-Einstellung *Keypad deaktivieren* erkennt das Keypad weiter Gesichter und Finger.
+
 ## Keypad Touch (nur Ereignisse)
 
 Die [switchbot-keypad-bridge](https://github.com/pierluigizagaria/switchbot-keypad-bridge) läuft auch mit dem
