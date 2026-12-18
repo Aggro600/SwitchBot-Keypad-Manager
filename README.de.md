@@ -18,7 +18,7 @@ nicht erreichbar ist.
 - **Nur für Administratoren:** alles, was Zugänge im Keypad ändert, sind Admin-Aktionen (anlernen, ändern, löschen,
   alles löschen, zuordnen, abgleichen, abbrechen). Ein Gäste-Dashboard kommt an die Tür nicht heran. PIN-Codes gehen nur
   an die Aktion und werden nirgends gespeichert, angezeigt, protokolliert oder zurückgegeben.
-- **Befristung** für Finger, PIN und Karte (heute, 24 Stunden, 1 Woche, 1 Monat) und einmalige PINs.
+- **Befristung** für Finger, PIN und Karte (heute, 24 Stunden, 1 Woche, 1 Monat) und einmalige PINs (gelten für eine Entsperrung innerhalb von 24 Stunden).
 - **Wer hat wie entsperrt:** „Anna (Daumen rechts) per Fingerabdruck · 08:15“ als Sensor, im Logbuch und als Ereignis
   für Automationen.
 - **Freigabe mit Notweg (optional):** pro Person *Immer*, *Gesperrt*, *Nur Automation*, *Nur 6–22 Uhr*, *Nur werktags 7–19 Uhr*,

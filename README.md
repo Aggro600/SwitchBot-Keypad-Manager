@@ -283,7 +283,8 @@ dashboard button needs no data besides the keypad.
 
 - `switchbot_keypad_manager.enroll` – `person`, `what` (`thumb_right` … `little_left`, `face`, `palm_right`, `palm_left`,
   `pin_custom`, `nfc_card`), `validity` (`permanent`, `today`, `24h`, `1w`, `1m`, `once`), `pin` (6–12 digits,
-  required for `pin_custom`); returns the entry (never the PIN).
+  required for `pin_custom`); returns the entry (never the PIN). A one-time PIN (`once`) works for one unlock
+  within 24 hours.
 - `switchbot_keypad_manager.update` – `entry_id`, optional `person` and `what` (the kind stays the same). On an
   *Unknown – …* selection the person is marked and assigned on the next unlock of that kind.
 - `switchbot_keypad_manager.delete` – `entry_id` (from the `entries` attribute); deletes on the keypad and in the list.

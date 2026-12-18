@@ -444,8 +444,10 @@ class Manager:
     # ---------- workflows ----------
     def _period(self, validity: str):
         now = dt_util.now()
+        # "once" also gets a window (issue #12): without one the keypad rejected the one-time PIN on first use
         end = {"today": now.replace(hour=23, minute=59, second=59), "24h": now + timedelta(hours=24),
-               "1w": now + timedelta(days=7), "1m": now + timedelta(days=30)}.get(validity)
+               "1w": now + timedelta(days=7), "1m": now + timedelta(days=30),
+               "once": now + timedelta(hours=24)}.get(validity)
         return (now, end) if end else (None, None)
 
     async def enroll(self, person: str, what: str, validity: str = "permanent", pin: str | None = None) -> dict:
