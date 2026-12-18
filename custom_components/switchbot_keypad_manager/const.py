@@ -17,6 +17,7 @@ CONF_AUTO_READ = "auto_read"         # read settings on start / every 12 h (off 
 AUTO_READ_DELAY = 180                # s after start: let Bluetooth settle first (issue #6)
 
 BRIDGE_UNLOCK_EVENT = "esphome.switchbot_keypad_unlock"
+BRIDGE_CONNECTION_EVENT = "esphome.switchbot_keypad_connection"   # bridge on_keypad_connection (issue #11)
 UNLOCKED_EVENT = f"{DOMAIN}_unlocked"
 
 # Credential kinds, same names as the bridge "method"

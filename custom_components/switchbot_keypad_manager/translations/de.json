@@ -99,6 +99,17 @@
       "last_unlock": {
         "name": "Zuletzt entsperrt"
       },
+      "last_keypad_connection": {
+        "name": "Letzte Keypad-Verbindung",
+        "state_attributes": {
+          "connected": {
+            "name": "Verbunden"
+          },
+          "last_disconnected": {
+            "name": "Zuletzt getrennt"
+          }
+        }
+      },
       "credentials": {
         "name": "Zugänge"
       },

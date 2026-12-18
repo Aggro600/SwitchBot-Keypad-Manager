@@ -187,6 +187,23 @@ api:
 
 Without this action nothing changes – the integration only uses it when the bridge offers it.
 
+### Last keypad connection
+
+The sensor *Last keypad connection* shows when the keypad last connected to the bridge (attribute `connected` =
+link up right now). Useful to warn when the keypad hasn't come back for a long time. The keypad drops and re-opens the
+link on its own now and then, so a short `connected: false` is normal. Needs `on_keypad_connection` in the bridge –
+branch [`feat/keypad-pause`](https://github.com/Aggro600/switchbot-keypad-bridge/tree/feat/keypad-pause) of the fork:
+
+```yaml
+switchbot_keypad_bridge:
+  on_keypad_connection:
+    - homeassistant.event:
+        event: esphome.switchbot_keypad_connection
+        data:
+          bridge: keypad-bridge          # = ESPHome device name
+          connected: !lambda 'return connected ? "true" : "false";'
+```
+
 **Keep a key or another way in** – it is an access system. Tips for the bridge:
 
 - Set `reboot_timeout: 0s` for `api:` and `wifi:` in the bridge YAML. ESPHome's default reboots the ESP32 after

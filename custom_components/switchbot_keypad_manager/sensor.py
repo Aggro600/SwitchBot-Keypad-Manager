@@ -1,7 +1,7 @@
 """Sensors: last unlock, credentials, status."""
 from __future__ import annotations
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import PERCENTAGE, SIGNAL_STRENGTH_DECIBELS_MILLIWATT, EntityCategory
 from homeassistant.util import dt as dt_util
 
@@ -15,9 +15,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
         return
     manager = entry.runtime_data
     if manager.events_only:   # Keypad Touch: no keypad connection (counts, battery from advertisements)
-        async_add_entities([LastUnlock(manager), Status(manager)])
+        async_add_entities([LastUnlock(manager), Status(manager), LastKeypadConnection(manager)])
         return
-    async_add_entities([LastUnlock(manager), Credentials(manager), Status(manager), *adv_sensors(manager)])
+    async_add_entities([LastUnlock(manager), Credentials(manager), Status(manager), LastKeypadConnection(manager),
+                        *adv_sensors(manager)])
 
 
 class LastUnlock(KeypadEntity, SensorEntity):
@@ -44,6 +45,38 @@ class LastUnlock(KeypadEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         return dict(self.manager.last)
+
+
+class LastKeypadConnection(KeypadEntity, RestoreSensor):
+    """When the keypad last connected to the bridge (issue #11). Needs on_keypad_connection in the bridge YAML;
+    attribute connected = current link state. Restored after a restart (the bridge only reports changes)."""
+    _attr_icon = "mdi:bluetooth-connect"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, manager):
+        super().__init__(manager, "last_keypad_connection")
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if not self.manager.link and (old := await self.async_get_last_state()) is not None:
+            link = {}
+            if old.state not in (None, "unknown", "unavailable"):
+                link["last_connected"] = old.state
+            for key in ("connected", "last_disconnected"):
+                if old.attributes.get(key) is not None:
+                    link[key] = old.attributes[key]
+            self.manager.link = link
+
+    @property
+    def native_value(self):
+        when = self.manager.link.get("last_connected")
+        return dt_util.parse_datetime(when) if when else None
+
+    @property
+    def extra_state_attributes(self):
+        link = self.manager.link
+        return {"connected": link.get("connected"), "last_disconnected": link.get("last_disconnected")}
 
 
 class Credentials(KeypadEntity, SensorEntity):

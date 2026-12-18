@@ -99,6 +99,17 @@
       "last_unlock": {
         "name": "Last unlock"
       },
+      "last_keypad_connection": {
+        "name": "Last keypad connection",
+        "state_attributes": {
+          "connected": {
+            "name": "Connected"
+          },
+          "last_disconnected": {
+            "name": "Last disconnected"
+          }
+        }
+      },
       "credentials": {
         "name": "Credentials"
       },

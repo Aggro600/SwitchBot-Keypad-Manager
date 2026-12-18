@@ -29,7 +29,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    BRIDGE_UNLOCK_EVENT, CONF_ADDRESS, CONF_BRIDGE, CONF_ENCRYPTION_KEY, CONF_KEY_ID, CONF_MODEL, CONF_PERSONS, CONF_TYPE, TYPE_EVENTS, DOMAIN, FACE, FINGERPRINT, PALM, KINDS, NFC, NO_ENTRY, PIN,
+    BRIDGE_CONNECTION_EVENT, BRIDGE_UNLOCK_EVENT, CONF_ADDRESS, CONF_BRIDGE, CONF_ENCRYPTION_KEY, CONF_KEY_ID, CONF_MODEL, CONF_PERSONS, CONF_TYPE, TYPE_EVENTS, DOMAIN, FACE, FINGERPRINT, PALM, KINDS, NFC, NO_ENTRY, PIN,
     RULE_OPTIONS, UNLOCKED_EVENT, VALIDITY_OPTIONS, WHAT_OPTIONS, WINDOW_DEFAULT, WINDOWS, DAY_NAMES,
 )
 from .keypad import DELETE as DELETE_CMD, PAUSE_SECONDS, SLOT_RANGE, Keypad, KeypadError, KeyRejected, NotStored
@@ -126,6 +126,9 @@ class Manager:
                 entry["keypad_slot"] = keypad_slot_from_index(entry["kind"], entry["slot"])
         self.extra_persons = data.get("persons", [])
         self.last = data.get("last", {})
+        # keypad link to the bridge (issue #11): connected, last_connected, last_disconnected (ISO); not stored,
+        # the sensor restores it after a restart
+        self.link: dict = {}
         self.counts = data.get("counts", {})
         self.rules = data.get("rules", {})
         self.unknown_rule = data.get("unknown_rule", "always")
@@ -243,6 +246,17 @@ class Manager:
         if data != self.adv:
             self.adv = dict(data)
             async_dispatcher_send(self.hass, ADV_SIGNAL.format(self.entry.entry_id))
+
+    # ---------- keypad link events from the keypad bridge ----------
+    @callback
+    def handle_connection_event(self, event: Event) -> None:
+        """esphome.switchbot_keypad_connection {bridge, connected} - the bridge's on_keypad_connection trigger."""
+        if event.data.get("bridge") != self.bridge:
+            return
+        connected = str(event.data.get("connected", "")).lower() in ("true", "1", "on")
+        now = dt_util.utcnow().isoformat()
+        self.link = {**self.link, "connected": connected, "last_connected" if connected else "last_disconnected": now}
+        self.notify_entities()
 
     # ---------- unlock events from the keypad bridge ----------
     @callback
@@ -895,6 +909,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.runtime_data = manager
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = manager
     entry.async_on_unload(hass.bus.async_listen(BRIDGE_UNLOCK_EVENT, manager.handle_bridge_event))
+    entry.async_on_unload(hass.bus.async_listen(BRIDGE_CONNECTION_EVENT, manager.handle_connection_event))
     if address := entry.data.get(CONF_ADDRESS):
         entry.async_on_unload(bluetooth.async_register_callback(
             hass, manager.handle_advertisement, BluetoothCallbackMatcher(address=address, connectable=False),
