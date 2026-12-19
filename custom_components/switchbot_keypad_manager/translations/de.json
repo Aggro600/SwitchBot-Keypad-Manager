@@ -164,7 +164,10 @@
           "24h": "24 Stunden",
           "1w": "1 Woche",
           "1m": "1 Monat",
-          "once": "Einmalig (nur PIN)"
+          "once_today": "Einmalig, heute (nur PIN)",
+          "once": "Einmalig, 24 Stunden (nur PIN)",
+          "once_1w": "Einmalig, 1 Woche (nur PIN)",
+          "once_1m": "Einmalig, 1 Monat (nur PIN)"
         }
       },
       "entry": {
@@ -776,7 +779,10 @@
         "24h": "24 Stunden",
         "1w": "1 Woche",
         "1m": "1 Monat",
-        "once": "Einmalig (nur PIN)"
+        "once_today": "Einmalig, heute (nur PIN)",
+        "once": "Einmalig, 24 Stunden (nur PIN)",
+        "once_1w": "Einmalig, 1 Woche (nur PIN)",
+        "once_1m": "Einmalig, 1 Monat (nur PIN)"
       }
     },
     "decision": {

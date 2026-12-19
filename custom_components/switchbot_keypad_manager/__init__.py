@@ -458,10 +458,11 @@ class Manager:
     # ---------- workflows ----------
     def _period(self, validity: str):
         now = dt_util.now()
-        # "once" also gets a window (issue #12): without one the keypad rejected the one-time PIN on first use
+        # one-time PINs always get a window (issue #12): without one the keypad rejected them on first use.
+        # "once" = 24 h, "once_today"/"once_1w"/"once_1m" use the window of the matching validity
+        span = {"once": "24h", "once_today": "today", "once_1w": "1w", "once_1m": "1m"}.get(validity, validity)
         end = {"today": now.replace(hour=23, minute=59, second=59), "24h": now + timedelta(hours=24),
-               "1w": now + timedelta(days=7), "1m": now + timedelta(days=30),
-               "once": now + timedelta(hours=24)}.get(validity)
+               "1w": now + timedelta(days=7), "1m": now + timedelta(days=30)}.get(span)
         return (now, end) if end else (None, None)
 
     async def enroll(self, person: str, what: str, validity: str = "permanent", pin: str | None = None) -> dict:
@@ -480,7 +481,7 @@ class Manager:
         else:
             pin = None
         start, end = self._period(validity)
-        once = validity == "once"
+        once = validity.startswith("once")
         if once and kind != PIN:
             raise HomeAssistantError(self.t["err_once"])
         if end and kind not in (PIN, FINGERPRINT, NFC):

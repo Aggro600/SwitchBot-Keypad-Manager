@@ -20,7 +20,7 @@ enroll:
       selector:
         select:
           translation_key: validity
-          options: ["permanent", "today", "24h", "1w", "1m", "once"]
+          options: ["permanent", "today", "24h", "1w", "1m", "once_today", "once", "once_1w", "once_1m"]
     pin:
       selector:
         text:
