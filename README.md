@@ -83,7 +83,8 @@ fingerprints, faces, palms, PIN codes and NFC cards, see *who* unlocked *how*, a
 | Bluetooth | a Bluetooth adapter or ESPHome Bluetooth proxy in range of the keypad |
 | For "who unlocked" and approval | an ESP32 with the [switchbot-keypad-bridge](https://github.com/pierluigizagaria/switchbot-keypad-bridge) |
 
-Enrolling and deleting works without the bridge; the last-unlock sensor, rules and approval need it.
+Enrolling and deleting works without the bridge, and so does *who unlocked* with the option *Detect unlocks without a
+bridge* (see [below](#who-unlocked-without-a-bridge)). Rules and approval need the bridge.
 
 ## Installation
 
@@ -295,6 +296,23 @@ Available: last-unlock sensor, logbook entry and event, person / entry / unknown
 the bridge fallback. Not available: enrolling, deleting on the keypad, sync, keypad settings, battery and alarms.
 *Delete* only removes the name from the list.
 
+## Who unlocked, without a bridge
+
+The keypad keeps a log of every attempt. With *Configure → Detect unlocks without a bridge* the integration reads it over
+Bluetooth. *Last unlock*, the logbook, the device triggers and the event then work without extra hardware, and the pairing
+of keypad and lock stays as it is.
+
+- **Lock:** choose the lock the keypad opens, and the log is read as soon as it unlocks. The event follows some seconds
+  after the door.
+- **Interval:** rejected attempts, and unlocks while the lock was already open, have no such sign. The integration looks
+  for them at most every 15 minutes. Shorter means sooner, but more battery; 0 switches it off.
+- **From an automation:** `switchbot_keypad_manager.read_log` reads the log at any time and fires the events for
+  everything since the last read, for example when somebody has been at the door for a minute.
+- Home Assistant only learns about an unlock, it cannot prevent one. Rules and approval still need the bridge.
+- Each read costs a little keypad battery, that is why it is off by default.
+- Attempts that did not open fire `switchbot_keypad_manager_attempt`, for example a guest whose time limit is over.
+- The last 200 records (time, kind, result, person) are kept in Home Assistant's storage.
+
 ## Actions and event
 
 All actions are **administrator only** (a non-admin user gets *Unauthorized*). Pick the keypad with
@@ -316,6 +334,8 @@ dashboard button needs no data besides the keypad.
 - `switchbot_keypad_manager.assign_last` – assigns the last unknown unlock to `person` / `what`.
 - `switchbot_keypad_manager.add_entry` – names a slot by hand: `kind` (`pin`, `nfc`, `fingerprint`, `face`, `palm`),
   `slot` (as reported by the bridge), `person`, optional `what`. List only, no keypad command (meant for the Keypad Touch).
+- `switchbot_keypad_manager.read_log` – reads the keypad's log now and returns it (`time`, `kind`, `result`, `person`,
+  `detail`, `keypad_slot`).
 - `switchbot_keypad_manager.sync`, `switchbot_keypad_manager.delete_all`, `switchbot_keypad_manager.cancel`
 
 ```yaml
@@ -330,7 +350,9 @@ tap_action:
     entity_id: sensor.front_door_status
 ```
 - Event `switchbot_keypad_manager_unlocked` – `keypad`, `person`, `detail`, `kind`, `kind_text`, `slot`, `text`,
-  `rule`, `decision` (`open`, `denied`, `event_only`), `allowed`, `time`.
+  `rule`, `decision` (`open`, `denied`, `event_only`), `allowed`, `time`, `source` (`bridge`, `log`).
+- Event `switchbot_keypad_manager_attempt` (only from the keypad's log) – `keypad`, `person`, `detail`, `kind`,
+  `kind_text`, `result` (`failed` = recognized, but the lock did not open, `unknown`, `expired`), `time`.
 
 ```yaml
 triggers:
