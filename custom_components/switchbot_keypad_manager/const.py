@@ -14,6 +14,8 @@ EVENT_MODELS = ("Keypad Touch", "Keypad")   # keypads the bridge supports, but w
 CONF_BRIDGE = "bridge"               # "bridge" value in the keypad bridge event (ESPHome device name)
 CONF_PERSONS = "persons"             # person.* entities offered in the person selection
 CONF_AUTO_READ = "auto_read"         # read settings on start / every 12 h (off = only on the button or after a change)
+CONF_READ_LOG = "read_log"           # read the keypad's log by itself: who unlocked, without a bridge
+CONF_LOG_LOCK = "log_lock"           # lock entity: read the log as soon as it opens
 AUTO_READ_DELAY = 180                # s after start: let Bluetooth settle first (issue #6)
 
 BRIDGE_UNLOCK_EVENT = "esphome.switchbot_keypad_unlock"

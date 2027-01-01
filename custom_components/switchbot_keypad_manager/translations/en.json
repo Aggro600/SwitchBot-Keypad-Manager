@@ -86,10 +86,14 @@
         "data": {
           "persons": "People in the selection",
           "bridge": "Keypad bridge (ESPHome device)",
-          "auto_read": "Read settings automatically"
+          "auto_read": "Read settings automatically",
+          "read_log": "Detect unlocks without a bridge",
+          "log_lock": "Lock"
         },
         "data_description": {
-          "auto_read": "On: read keypad/lock settings 3 min after start and every 12 h (one short try – skipped if the device is busy, e.g. with a keypad bridge). Off: only with the *Read settings* button and after a change."
+          "auto_read": "On: read keypad/lock settings 3 min after start and every 12 h (one short try – skipped if the device is busy, e.g. with a keypad bridge). Off: only with the *Read settings* button and after a change.",
+          "read_log": "On: the integration reads the keypad's log over Bluetooth, so *Last unlock*, logbook and events work without a keypad bridge. Each read costs some keypad battery. Rules and approval still need the bridge.",
+          "log_lock": "The lock this keypad opens. The log is read as soon as it unlocks."
         }
       }
     }

@@ -1,19 +1,31 @@
 """Who unlocked, without a keypad bridge: the keypad keeps a log of every attempt, which can be read over Bluetooth.
 
-Every read costs battery and keeps the keypad connected for 10 to 15 s.
+Every read costs battery and keeps the keypad connected for 10 to 15 s, so the question is when it is worth it:
+- The lock opens: read right away. This is the only clear sign, and it covers every normal unlock.
+- The action read_log: for automations that know better, for example somebody waiting in front of the door.
 """
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
+from datetime import datetime
+import logging
 import time
 
+from homeassistant.core import CALLBACK_TYPE, Event, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
-from .const import ATTEMPT_EVENT, KINDS
+from .const import ATTEMPT_EVENT, CONF_LOG_LOCK, CONF_READ_LOG, KINDS
+
+_LOGGER = logging.getLogger(__name__)
 
 KEEP = 200                       # records kept in Home Assistant
 RECENT = 180                     # s; on the first read, older records go to the list but are no news for automations
 NEWS_MAX = 86400                 # s; the same for later reads, which report everything since the read before
+WAIT = 3                         # s the keypad needs to write an attempt to its log
+RETRY = 20                       # s until the second try if the keypad did not answer after the lock opened
 
 
 class KeypadLog:
@@ -24,6 +36,11 @@ class KeypadLog:
         self.records: list[dict] = []        # newest first
         self._reading = asyncio.Lock()       # an automation and the timer may want to read at the same time
         self._read_at: float | None = None   # last read that worked
+        self._timer: CALLBACK_TYPE | None = None
+
+    @property
+    def watching(self) -> bool:
+        return bool(self.manager.entry.options.get(CONF_READ_LOG)) and not self.manager.events_only
 
     async def read(self) -> int:
         """Fetch new records, returns how many. What happened since the last read becomes an event."""
@@ -62,3 +79,46 @@ class KeypadLog:
             "keypad": m.entry.title, "config_entry_id": m.entry.entry_id, "person": record["person"],
             "detail": record["detail"], "kind": record["kind"], "kind_text": m.t["kind"][record["kind"]],
             "result": record["result"], "time": when.isoformat()})
+
+    # ---------- when to read ----------
+    @callback
+    def start(self) -> Callable[[], None]:
+        """Listen to the lock. Returns what ends it."""
+        lock = self.manager.entry.options.get(CONF_LOG_LOCK)
+        if not self.watching or not lock:
+            return self.stop
+        unsubscribe = async_track_state_change_event(self.manager.hass, lock, self._lock_moved)
+
+        @callback
+        def stop() -> None:
+            unsubscribe()
+            self.stop()
+
+        return stop
+
+    @callback
+    def _lock_moved(self, event: Event) -> None:
+        old, new = event.data["old_state"], event.data["new_state"]
+        if old and new and old.state in ("locked", "unlocking", "opening") and new.state in ("unlocked", "open"):
+            self._plan(WAIT, retry=True)
+
+    @callback
+    def _plan(self, delay: float, *, retry: bool = False) -> None:
+        self.stop()
+
+        async def read_now(_now: datetime) -> None:
+            self._timer = None
+            try:
+                await self.read()
+            except HomeAssistantError as err:    # asleep again, out of range, enrollment running
+                _LOGGER.debug("%s: log not read: %s", self.manager.entry.title, err)
+                if retry and not self._timer:
+                    self._plan(RETRY)
+
+        self._timer = async_call_later(self.manager.hass, delay, read_now)
+
+    @callback
+    def stop(self) -> None:
+        if self._timer:
+            self._timer()
+            self._timer = None

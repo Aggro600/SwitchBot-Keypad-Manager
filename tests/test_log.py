@@ -1,8 +1,12 @@
-"""The keypad's log: who unlocked without a bridge."""
+"""The keypad's log: who unlocked without a bridge, and when it is worth a read."""
 import asyncio
+from datetime import timedelta
 import time
 
-from pytest_homeassistant_custom_component.common import async_capture_events
+import pytest
+from pytest_homeassistant_custom_component.common import async_capture_events, async_fire_time_changed
+
+from homeassistant.util import dt as dt_util
 
 from custom_components.switchbot_keypad_manager.const import ATTEMPT_EVENT, DOMAIN, UNLOCKED_EVENT
 from custom_components.switchbot_keypad_manager.keypad import parse_log
@@ -65,6 +69,48 @@ async def test_assign_unknown_pin_with_its_real_slot(hass, manager, keypad):
     assert manager.last["person"] is None
     await hass.services.async_call(DOMAIN, "assign_last", {"person": "Anna"}, blocking=True)
     assert manager.entries[1]["keypad_slot"] == 12 and manager.last["person"] == "Anna"
+
+
+LOCK = "lock.front_door"
+
+
+async def wait(hass, seconds):
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
+    await hass.async_block_till_done()
+
+
+@pytest.fixture
+def with_lock(config):
+    config["options"] |= {"read_log": True, "log_lock": LOCK}
+
+
+async def test_reads_when_the_lock_opens(hass, with_lock, manager, keypad):
+    unlocked = async_capture_events(hass, UNLOCKED_EVENT)
+    manager.entries.append(manager.new_entry("pin", 2, "Anna", "", keypad_slot=12, source="manual"))
+    keypad.log = [line(1, PIN, OPENED, 12)]
+    for state in ("unavailable", "unlocked", "locked"):       # back online and locking are no reason to read
+        hass.states.async_set(LOCK, state)
+        await hass.async_block_till_done()
+    assert manager.log._timer is None
+    for state in ("unlocking", "unlocked"):
+        hass.states.async_set(LOCK, state)
+        await hass.async_block_till_done()
+    assert not unlocked
+    await wait(hass, 4)
+    assert [e.data["person"] for e in unlocked] == ["Anna"]
+
+
+async def test_second_try_when_the_lock_opens(hass, with_lock, manager, keypad):
+    unlocked = async_capture_events(hass, UNLOCKED_EVENT)
+    keypad.log, keypad.refuse = [line(1, PIN, OPENED, 12)], "57001401"
+    hass.states.async_set(LOCK, "locked")
+    hass.states.async_set(LOCK, "unlocked")
+    await hass.async_block_till_done()
+    await wait(hass, 4)
+    assert not unlocked and manager.log._timer
+    keypad.refuse = ""
+    await wait(hass, 30)
+    assert len(unlocked) == 1 and manager.log._timer is None
 
 
 async def test_everything_since_the_last_read_is_news(hass, manager, keypad):

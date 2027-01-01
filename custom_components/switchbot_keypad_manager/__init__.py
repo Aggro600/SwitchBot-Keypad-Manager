@@ -1035,6 +1035,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     if entry.data.get(CONF_KEY_ID):
         manager.settings.start()
+    entry.async_on_unload(manager.log.start())
     return True
 
 
