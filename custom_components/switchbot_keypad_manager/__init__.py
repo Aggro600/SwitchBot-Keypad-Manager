@@ -259,16 +259,8 @@ class Manager:
         self.notify_entities()
 
     # ---------- unlock events from the keypad bridge ----------
-    @callback
-    def handle_bridge_event(self, event: Event) -> None:
-        data = event.data
-        if data.get("bridge") != self.bridge:
-            return
-        kind = str(data.get("method", ""))
-        try:
-            slot = int(data.get("index"))
-        except (TypeError, ValueError):
-            return
+    def _match_unlock(self, kind: str, slot: int) -> dict | None:
+        """Entry that unlocked. Assigns an unknown credential that was marked for a person."""
         match = next((e for e in self.entries if e["kind"] == kind and e["slot"] == slot), None)
         if match is None and kind in self.pending:
             # an unknown credential was marked for a person ("Update entry" on "Unknown – …"): assign it now
@@ -285,6 +277,19 @@ class Manager:
             self._heal_slot(kind, slot)
         elif not match.get("seen"):
             match["seen"] = True
+        return match
+
+    @callback
+    def handle_bridge_event(self, event: Event) -> None:
+        data = event.data
+        if data.get("bridge") != self.bridge:
+            return
+        kind = str(data.get("method", ""))
+        try:
+            slot = int(data.get("index"))
+        except (TypeError, ValueError):
+            return
+        match = self._match_unlock(kind, slot)
         decision, rule = self.decide(match)
         if not self.unlocks_allowed:
             decision = "denied"                   # "Allow unlocks" off: nobody opens, whatever the rules say
@@ -293,6 +298,13 @@ class Manager:
         # Always answer a bridge with approval: with "Check unlocks" off every unlock is approved, otherwise the
         # bridge would wait for its timeout and apply the fallback policy (possibly "nobody").
         self._answer_bridge(allowed if gate else True, kind, slot)
+        self._unlocked(match, kind, slot, rule=rule, decision=decision if gate else "open",
+                       unlocks_off=not self.unlocks_allowed, allowed=allowed if gate else None)
+
+    @callback
+    def _unlocked(self, match: dict | None, kind: str, slot: int, *, rule: str, decision: str = "open",
+                  unlocks_off: bool = False, allowed: bool | None = None) -> None:
+        """Last unlock, event and logbook entry."""
         kind_text = self.t["kind"].get(kind, kind)
         if match:
             text = self.who(match)
@@ -304,16 +316,16 @@ class Manager:
         # always opens)
         self.last = {"person": match["person"] if match else None, "detail": (match.get("detail") or "") if match else "",
                      "text": text, "kind": kind, "kind_text": kind_text, "slot": slot, "rule": rule,
-                     "decision": decision if gate else "open", "unlocks_off": not self.unlocks_allowed,
-                     "allowed": allowed if gate else None, "time": dt_util.now().isoformat()}
+                     "decision": decision, "unlocks_off": unlocks_off, "allowed": allowed,
+                     "time": dt_util.now().isoformat()}
         self.hass.bus.async_fire(UNLOCKED_EVENT, {"keypad": self.entry.title, "config_entry_id": self.entry.entry_id,
                                                   "entry_id": match["id"] if match else None, **self.last})
         self.hass.async_create_task(self.save())
         if "logbook" in self.hass.config.components:
             message = f"{text} {self.t['via']} {kind_text}"
-            if not self.unlocks_allowed:
+            if unlocks_off:
                 message += f" ({self.t['unlocks_off']})"
-            elif self.approval and decision != "open":
+            elif decision != "open":
                 message += f" ({self.t[decision]})"
             self.hass.async_create_task(self.hass.services.async_call(
                 "logbook", "log", {"name": self.entry.title, "message": message}))
