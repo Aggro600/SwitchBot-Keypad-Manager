@@ -115,6 +115,10 @@ switchbot_keypad_bridge:
 
 Enable *Allow the device to perform Home Assistant actions* in the ESPHome device options, otherwise the event is blocked.
 
+**Last unlock stays *Unknown*?** Listen to `esphome.switchbot_keypad_unlock` under *Developer tools → Events* and unlock once.
+No event: the option above is off. An event without `bridge`, or with a different name than the one chosen in the
+integration's options: the integration ignores it – add or correct the `bridge:` line and flash the bridge again.
+
 ### Approval (optional)
 
 Approval needs a bridge with the `approval:` option – proposed upstream in
