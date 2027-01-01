@@ -647,6 +647,36 @@
         }
       }
     },
+    "set_validity": {
+      "name": "Zeitraum ändern",
+      "description": "Ändert den Zeitraum eines befristet angelernten Zugangs, ohne ihn neu anzulernen. Ein Zeitraum in der Vergangenheit schaltet ihn ab. Nur für Administratoren.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Keypad",
+          "description": "Nur bei mehreren Keypads nötig."
+        },
+        "entity_id": {
+          "name": "Keypad-Entität",
+          "description": "Statt Keypad: eine beliebige Entität des Keypads, z. B. der Status-Sensor."
+        },
+        "entry_id": {
+          "name": "Eintrag",
+          "description": "ID aus dem Attribut „entries“ des Sensors Zugänge (leer = Auswahl „Eintrag“)."
+        },
+        "validity": {
+          "name": "Gültigkeit",
+          "description": "Neuer Zeitraum ab jetzt. Stattdessen: Gültig ab / Gültig bis."
+        },
+        "valid_from": {
+          "name": "Gültig ab",
+          "description": "Beginn eines eigenen Zeitraums (leer = jetzt)."
+        },
+        "valid_until": {
+          "name": "Gültig bis",
+          "description": "Ende eines eigenen Zeitraums, ersetzt das der Gültigkeit."
+        }
+      }
+    },
     "delete": {
       "name": "Zugang löschen",
       "description": "Löscht einen Zugang im Keypad und in der Liste. Ohne Eintrag gilt die Auswahl „Eintrag“ (auch „Unbekannt – …“). Nur für Administratoren.",

@@ -21,7 +21,7 @@ fingerprints, faces, palms, PIN codes and NFC cards, see *who* unlocked *how*, a
 - **Administrators only** – everything that changes credentials on the keypad is an admin-only action
   (enroll, update, delete, delete everything, assign, sync, cancel). A guest dashboard cannot touch the door.
   PIN codes are only passed to the action and are never stored, shown, logged or returned.
-- **Time limits** for every kind of credential (today, 24 h, 1 week, 1 month or your own from/until) and one-time PINs (one unlock within today, 24 h, 1 week or 1 month).
+- **Time limits** for every kind of credential (today, 24 h, 1 week, 1 month or your own from/until) and one-time PINs (one unlock within today, 24 h, 1 week or 1 month). The period can be changed later without enrolling again.
 - **Who unlocked how** – "Anna (right thumb) via Fingerprint · 08:15" as a sensor, a logbook entry and an event
   for your automations.
 - **Approval with fallback (optional)** – per person: *always*, *blocked*, *automation only*, *only 6:00–22:00*,
@@ -309,6 +309,9 @@ dashboard button needs no data besides the keypad.
   its window: `once_today`, `once` (24 hours), `once_1w` or `once_1m`.
 - `switchbot_keypad_manager.update` – `entry_id`, optional `person` and `what` (the kind stays the same). On an
   *Unknown – …* selection the person is marked and assigned on the next unlock of that kind.
+- `switchbot_keypad_manager.set_validity` – new period for a credential enrolled with a time limit: `entry_id` and
+  `validity` (`today`, `24h`, `1w`, `1m`) or `valid_from` / `valid_until`. A `valid_until` in the past switches the
+  credential off without deleting it, a later call switches it on again. Returns the entry.
 - `switchbot_keypad_manager.delete` – `entry_id` (from the `entries` attribute); deletes on the keypad and in the list.
 - `switchbot_keypad_manager.assign_last` – assigns the last unknown unlock to `person` / `what`.
 - `switchbot_keypad_manager.add_entry` – names a slot by hand: `kind` (`pin`, `nfc`, `fingerprint`, `face`, `palm`),

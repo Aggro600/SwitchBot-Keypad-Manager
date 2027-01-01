@@ -18,7 +18,7 @@ nicht erreichbar ist.
 - **Nur für Administratoren:** alles, was Zugänge im Keypad ändert, sind Admin-Aktionen (anlernen, ändern, löschen,
   alles löschen, zuordnen, abgleichen, abbrechen). Ein Gäste-Dashboard kommt an die Tür nicht heran. PIN-Codes gehen nur
   an die Aktion und werden nirgends gespeichert, angezeigt, protokolliert oder zurückgegeben.
-- **Befristung** für alle Arten von Zugängen (heute, 24 Stunden, 1 Woche, 1 Monat oder eigener Zeitraum) und einmalige PINs (gelten für eine Entsperrung innerhalb von heute, 24 Stunden, 1 Woche oder 1 Monat).
+- **Befristung** für alle Arten von Zugängen (heute, 24 Stunden, 1 Woche, 1 Monat oder eigener Zeitraum), auch nachträglich änderbar ohne neues Anlernen, und einmalige PINs (gelten für eine Entsperrung innerhalb von heute, 24 Stunden, 1 Woche oder 1 Monat).
 - **Wer hat wie entsperrt:** „Anna (Daumen rechts) per Fingerabdruck · 08:15“ als Sensor, im Logbuch und als Ereignis
   für Automationen.
 - **Freigabe mit Notweg (optional):** pro Person *Immer*, *Gesperrt*, *Nur Automation*, *Nur 6–22 Uhr*, *Nur werktags 7–19 Uhr*,
@@ -101,7 +101,8 @@ und Alarme. *Löschen* entfernt nur den Namen aus der Liste.
 
 ## Gut zu wissen
 
-- **Aktionen statt Knöpfe:** `switchbot_keypad_manager.enroll`, `update`, `delete`, `assign_last`, `add_entry` (Platz benennen), `sync`,
+- **Aktionen statt Knöpfe:** `switchbot_keypad_manager.enroll`, `update`, `set_validity` (Zeitraum ändern),
+  `delete`, `assign_last`, `add_entry` (Platz benennen), `sync`,
   `delete_all`, `cancel` – nur für Administratoren. Keypad über `config_entry_id` oder `entity_id` (eine beliebige
   Entität des Keypads, z. B. `sensor.keypad_haustur_status`); weggelassene Felder kommen aus den Auswahlen
   (*Person*, *Was*, *Gültigkeit*, *Eintrag*). Im Dashboard: Knopf mit `tap_action: perform-action`

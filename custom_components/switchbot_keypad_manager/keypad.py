@@ -156,6 +156,17 @@ class Keypad:
         if reply[0] != 1:
             _LOGGER.warning("Keypad did not accept the time (%s) - time limits may be off", reply.hex())
 
+    async def set_validity(self, kind: str, slot: int, valid_from: float, valid_until: float) -> None:
+        """Change the period of a credential that was enrolled with a time limit."""
+        async with self.lock:
+            try:
+                await self.set_clock()
+                reply = await self.command(f"{SET_VALIDITY[kind]}{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
+            finally:
+                await self.release()
+            if reply[0] != 1:
+                raise KeypadError(f"Keypad refused the time limit ({reply.hex()})")
+
     async def enroll(self, kind: str, **kwargs) -> dict:
         """Enroll a new credential (see _enroll); the connection is dropped afterwards."""
         try:

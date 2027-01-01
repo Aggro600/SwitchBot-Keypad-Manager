@@ -26,7 +26,7 @@ Byte 4 (`570F52xx`) selects the credential group: `02` PIN, `03` NFC card, `04` 
 | **Face** end previous enrollment | `570F520506` | `01` |
 | Face start | `570F520501 <type> 02` (type 00 permanent, 01 time-limited) | `01 <slot>` |
 | Face status | poll `570F530106` | done when `byte5 == 1` |
-| Face validity (after the capture, before the confirm) | `570F520502 <slot> <from> <until>` | `01` |
+| Face validity (after the capture, before the confirm; also later) | `570F520502 <slot> <from> <until>` | `01` |
 | Face confirm | `570F520505 <slot>` | `01 <slot> 01` |
 | Face test (app only) | `570F52050701` / `570F52050702` | |
 | Face delete | `570F520503 <slot>` | `01 …` |
@@ -35,7 +35,9 @@ Byte 4 (`570F52xx`) selects the credential group: `02` PIN, `03` NFC card, `04` 
 | NFC status | poll `570F530106` | `byte2`: 1 ok, 2 failed, 3 duplicate, 4 timeout |
 | NFC validity / confirm / delete | `570F520303 <slot> <from> <until>` / `570F520307 <slot>` / `570F520304 <slot>` | |
 
-Clock command: [KifKick/ha-switchbot-ble](https://github.com/KifKick/ha-switchbot-ble) (MIT).
+The validity commands also work later on credentials that were enrolled as time-limited; a period in the past blocks
+the credential without deleting it. Clock command: [KifKick/ha-switchbot-ble](https://github.com/KifKick/ha-switchbot-ble)
+(MIT).
 
 Delete replies carry the remaining count: fingerprint/face/palm `01 <count>`, PIN `01 <count> …`, NFC `01`
 (use the count command). Deleting an empty slot succeeds without changing the count.

@@ -29,7 +29,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    BRIDGE_CONNECTION_EVENT, BRIDGE_UNLOCK_EVENT, CONF_ADDRESS, CONF_BRIDGE, CONF_ENCRYPTION_KEY, CONF_KEY_ID, CONF_MODEL, CONF_PERSONS, CONF_TYPE, TYPE_EVENTS, DOMAIN, FACE, FINGERPRINT, PALM, KINDS, NFC, NO_ENTRY, PIN,
+    BRIDGE_CONNECTION_EVENT, BRIDGE_UNLOCK_EVENT, CONF_ADDRESS, CONF_BRIDGE, CONF_ENCRYPTION_KEY, CONF_KEY_ID, CONF_MODEL, CONF_PERSONS, CONF_TYPE, TYPE_EVENTS, DOMAIN, FACE, FINGERPRINT, PALM, KINDS, NFC, NO_ENTRY, PERIOD_OPTIONS, PIN,
     RULE_OPTIONS, UNLOCKED_EVENT, VALIDITY_OPTIONS, WHAT_OPTIONS, WINDOW_DEFAULT, WINDOWS, DAY_NAMES,
 )
 from .keypad import DELETE as DELETE_CMD, PAUSE_SECONDS, SLOT_RANGE, Keypad, KeypadError, KeyRejected, NotStored
@@ -522,6 +522,35 @@ class Manager:
         self._notify(self.t["enrolled"].format(entry=self.label(entry)))
         return {"entry": entry}
 
+    async def set_validity(self, entry_id: str, validity: str = "permanent", valid_from: datetime | None = None,
+                           valid_until: datetime | None = None) -> dict:
+        """New period for a credential enrolled with a time limit - no need to enroll it again. A period in the past
+        switches it off, a later call switches it on again."""
+        self._no_management()
+        if self.running and not self.running.done():
+            raise HomeAssistantError(self.t["err_running"])
+        entry = next((e for e in self.entries if e["id"] == entry_id), None)
+        if entry is None:
+            raise HomeAssistantError(self.t["err_entry"])
+        if not entry.get("valid_until") or entry.get("keypad_slot") is None:
+            raise HomeAssistantError(self.t["err_permanent"])   # the keypad keeps the type it was enrolled with
+        start, end = self._period(validity, valid_from, valid_until)
+        if not end:
+            raise HomeAssistantError(self.t["err_no_end"])
+        selected = self.choice["entry"] == self.label(entry)
+        await self.set_status("changing", entry=self.label(entry))
+        try:
+            await self.keypad.set_validity(entry["kind"], entry["keypad_slot"], start.timestamp(), end.timestamp())
+        except KeypadError as err:
+            await self.set_status("error", err=str(err))
+            raise
+        entry["valid_from"], entry["valid_until"] = start.isoformat(), end.isoformat()
+        if selected:   # the label contains the end of the period
+            self.choice["entry"] = self.label(entry)
+        await self.save()
+        await self.set_status("updated", entry=self.label(entry))
+        return {"entry": entry}
+
     # ---------- unknown credentials (on the keypad, not in the list) ----------
     def unknown_labels(self) -> dict[str, str]:
         """'Unknown – Face 1' … per kind, one per credential on the keypad without an entry -> kind."""
@@ -841,6 +870,13 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
                               call.data.get("validity") or m.choice["validity"], call.data.get("pin"),
                               call.data.get("valid_from"), call.data.get("valid_until"))
 
+    async def set_validity(m: Manager, call: ServiceCall):
+        entry_id, unknown = _selected(m, call)
+        if unknown:
+            raise HomeAssistantError(m.t["err_permanent"])
+        return await m.set_validity(entry_id, call.data.get("validity") or "permanent", call.data.get("valid_from"),
+                                    call.data.get("valid_until"))
+
     async def update(m: Manager, call: ServiceCall) -> None:
         entry_id, unknown = _selected(m, call)
         person = call.data.get("person") or (None if call.data.get("entry_id") else m.current_person())
@@ -882,6 +918,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         "enroll": (enroll, {**person, vol.Optional("validity"): vol.In(VALIDITY_OPTIONS), **period,
                             vol.Optional("pin"): vol.All(cv.string, vol.Match(r"^\d{6,12}$"))}),
         "update": (update, {vol.Optional("entry_id"): cv.string, **person}),
+        "set_validity": (set_validity, {vol.Optional("entry_id"): cv.string,
+                                        vol.Optional("validity"): vol.In(PERIOD_OPTIONS), **period}),
         "delete": (delete, {vol.Optional("entry_id"): cv.string}),
         "assign_last": (assign_last, person),
         "add_entry": (add_entry, {vol.Required("kind"): vol.In(list(KINDS)), vol.Required("slot"): vol.All(vol.Coerce(int), vol.Range(min=0, max=99)), **person}),
@@ -891,7 +929,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     }
     for name, (work, fields) in services.items():
         async_register_admin_service(hass, DOMAIN, name, handler(work), vol.Schema({**base, **fields}),
-                                     SupportsResponse.OPTIONAL if name in ("enroll", "add_entry") else SupportsResponse.NONE)
+                                     SupportsResponse.OPTIONAL if name in ("enroll", "set_validity", "add_entry") else SupportsResponse.NONE)
     return True
 
 

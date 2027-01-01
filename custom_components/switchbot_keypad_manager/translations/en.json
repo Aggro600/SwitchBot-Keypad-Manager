@@ -647,6 +647,36 @@
         }
       }
     },
+    "set_validity": {
+      "name": "Change period",
+      "description": "Changes the period of a credential that was enrolled with a time limit, without enrolling it again. A period in the past switches it off. Administrators only.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Keypad",
+          "description": "Only needed with several keypads."
+        },
+        "entity_id": {
+          "name": "Keypad entity",
+          "description": "Instead of Keypad: any entity of the keypad, e.g. its status sensor."
+        },
+        "entry_id": {
+          "name": "Entry",
+          "description": "ID from the \"entries\" attribute of the Credentials sensor (empty = \"Entry\" select)."
+        },
+        "validity": {
+          "name": "Validity",
+          "description": "New period from now on. Instead: Valid from / Valid until."
+        },
+        "valid_from": {
+          "name": "Valid from",
+          "description": "Start of your own period (empty = now)."
+        },
+        "valid_until": {
+          "name": "Valid until",
+          "description": "End of your own period, replaces the one of Validity."
+        }
+      }
+    },
     "delete": {
       "name": "Delete credential",
       "description": "Deletes a credential on the keypad and from the list. Without an entry the \"Entry\" select is used (also \"Unknown – …\"). Administrators only.",

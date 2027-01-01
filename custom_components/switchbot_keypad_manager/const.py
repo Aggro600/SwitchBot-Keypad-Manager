@@ -32,6 +32,7 @@ WHAT_OPTIONS = {**{f: (FINGERPRINT, f) for f in FINGERS},
 
 # "once*" = one-time PIN, valid for one unlock within the window (issue #12)
 VALIDITY_OPTIONS = ["permanent", "today", "24h", "1w", "1m", "once_today", "once", "once_1w", "once_1m"]
+PERIOD_OPTIONS = ["today", "24h", "1w", "1m"]   # new period of a credential enrolled with a time limit
 RULE_OPTIONS = ["always", "blocked", "event_only", "daytime", "weekdays", "someone_home"]
 ENTRY_RULE_OPTIONS = ["inherit", "always", "blocked", "event_only", "time_window", "someone_home"]
 DAY_NAMES = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
