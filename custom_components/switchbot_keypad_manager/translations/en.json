@@ -35,7 +35,7 @@
         "description": "Pick the keypad (seen by Home Assistant's Bluetooth or an ESPHome Bluetooth proxy) and the ESPHome keypad bridge that reports who unlocked.",
         "data": {
           "address": "Keypad",
-          "bridge": "Keypad bridge (ESPHome device)",
+          "bridge": "Keypad bridge (ESPHome device, optional)",
           "name": "Name (optional)",
           "persons": "People in the selection"
         }

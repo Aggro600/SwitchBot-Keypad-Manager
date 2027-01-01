@@ -111,8 +111,8 @@ class Manager:
 
     @property
     def bridge(self) -> str:
-        """ESPHome device name of the keypad bridge (options override the setup value)."""
-        return self.entry.options.get(CONF_BRIDGE) or self.entry.data[CONF_BRIDGE]
+        """ESPHome device name of the keypad bridge (options override the setup value), empty without a bridge."""
+        return self.entry.options.get(CONF_BRIDGE, self.entry.data.get(CONF_BRIDGE)) or ""
 
     @property
     def t(self) -> dict:

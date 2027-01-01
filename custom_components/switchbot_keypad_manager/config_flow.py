@@ -160,7 +160,7 @@ class KeypadManagerConfigFlow(ConfigFlow, domain=DOMAIN):
             vol.Required(CONF_ADDRESS): selector.SelectSelector(selector.SelectSelectorConfig(
                 options=[selector.SelectOptionDict(value=a, label=f"{m} ({a})") for a, m in choices.items()],
                 mode=selector.SelectSelectorMode.DROPDOWN)),
-            vol.Required(CONF_BRIDGE, default=bridges[0] if len(bridges) == 1 else vol.UNDEFINED):
+            vol.Optional(CONF_BRIDGE, description={"suggested_value": bridges[0]} if len(bridges) == 1 else None):
                 selector.SelectSelector(selector.SelectSelectorConfig(
                     options=bridges, custom_value=True, mode=selector.SelectSelectorMode.DROPDOWN)),
             vol.Optional("name"): selector.TextSelector(),
@@ -257,17 +257,22 @@ class KeypadManagerConfigFlow(ConfigFlow, domain=DOMAIN):
 
 class KeypadManagerOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input=None):
+        keypad = not self.config_entry.data.get(CONF_TYPE)
         if user_input is not None:
+            if keypad:   # an emptied field is missing: store it, otherwise the bridge of the setup comes back
+                user_input = {CONF_BRIDGE: "", **user_input}
             return self.async_create_entry(data=user_input)
         auto = vol.Optional(CONF_AUTO_READ, default=self.config_entry.options.get(CONF_AUTO_READ, True))
         if self.config_entry.data.get(CONF_TYPE) == "lock":
             return self.async_show_form(step_id="init", data_schema=vol.Schema({auto: bool}))
         current = self.config_entry.options.get(CONF_PERSONS, self.config_entry.data.get(CONF_PERSONS, []))
-        bridge = self.config_entry.options.get(CONF_BRIDGE) or self.config_entry.data.get(CONF_BRIDGE, "")
+        bridge = self.config_entry.options.get(CONF_BRIDGE, self.config_entry.data.get(CONF_BRIDGE)) or ""
         bridges = sorted({str(e.data["device_name"]) for e in self.hass.config_entries.async_entries("esphome")
-                          if e.data.get("device_name")} | {bridge})
+                          if e.data.get("device_name")} | ({bridge} if bridge else set()))
+        bridge_key = (vol.Optional(CONF_BRIDGE, description={"suggested_value": bridge}) if keypad
+                      else vol.Required(CONF_BRIDGE, default=bridge))
         fields = {
-            vol.Required(CONF_BRIDGE, default=bridge): selector.SelectSelector(selector.SelectSelectorConfig(
+            bridge_key: selector.SelectSelector(selector.SelectSelectorConfig(
                 options=bridges, custom_value=True, mode=selector.SelectSelectorMode.DROPDOWN)),
             vol.Optional(CONF_PERSONS, default=current): _person_selector()}
         if self.config_entry.data.get(CONF_TYPE) != TYPE_EVENTS:   # Keypad Touch: no settings to read

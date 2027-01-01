@@ -35,7 +35,7 @@
         "description": "Keypad wählen (sichtbar über Bluetooth von Home Assistant oder einen ESPHome-Bluetooth-Proxy) und die ESPHome-Keypad-Bridge, die meldet, wer entsperrt hat.",
         "data": {
           "address": "Keypad",
-          "bridge": "Keypad-Bridge (ESPHome-Gerät)",
+          "bridge": "Keypad-Bridge (ESPHome-Gerät, optional)",
           "name": "Name (optional)",
           "persons": "Personen in der Auswahl"
         }

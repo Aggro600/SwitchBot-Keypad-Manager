@@ -179,3 +179,18 @@ async def test_advertisement_starts_a_read(hass, watching, manager, keypad):
         with patch("switchbot.parse_advertisement_data", return_value=adv):
             manager.handle_advertisement(Info, None)
         assert (manager.log._timer is not None) is (number == 2)
+
+
+async def test_bridge_is_optional(hass, manager, keypad):
+    """Options: an emptied bridge stays empty instead of falling back to the one of the setup."""
+    assert manager.bridge == "keypad-bridge"
+    flow = await hass.config_entries.options.async_init(manager.entry.entry_id)
+    done = await hass.config_entries.options.async_configure(flow["flow_id"], {
+        "read_log": True, "persons": [], "log_lock": LOCK, "log_interval": 5})
+    assert done["type"] == "create_entry"
+    await hass.async_block_till_done()
+    manager = hass.config_entries.async_get_entry(manager.entry.entry_id).runtime_data
+    assert manager.bridge == "" and manager.log.watching and manager.log.interval == 300
+    hass.bus.async_fire("esphome.switchbot_keypad_unlock", {"method": "face", "index": "0"})
+    await hass.async_block_till_done()
+    assert not manager.last
