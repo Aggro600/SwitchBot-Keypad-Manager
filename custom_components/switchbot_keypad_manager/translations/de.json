@@ -607,6 +607,14 @@
           "name": "Gültigkeit",
           "description": "Befristung (leer = Auswahl „Gültigkeit“)."
         },
+        "valid_from": {
+          "name": "Gültig ab",
+          "description": "Beginn eines eigenen Zeitraums (leer = jetzt)."
+        },
+        "valid_until": {
+          "name": "Gültig bis",
+          "description": "Ende eines eigenen Zeitraums, ersetzt das der Gültigkeit."
+        },
         "pin": {
           "name": "PIN",
           "description": "PIN-Code mit 6–12 Ziffern (nur bei „PIN-Code“). Wird nirgends gespeichert oder angezeigt."

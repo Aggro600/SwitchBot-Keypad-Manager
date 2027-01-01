@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 import uuid
 
@@ -456,16 +456,27 @@ class Manager:
             "esphome", service, {"method": kind, "index": slot}))
 
     # ---------- workflows ----------
-    def _period(self, validity: str):
+    def _period(self, validity: str, valid_from: datetime | None = None, valid_until: datetime | None = None):
+        """(start, end) of a time limit, (None, None) = permanent. valid_until replaces the end of the preset."""
         now = dt_util.now()
         # one-time PINs always get a window (issue #12): without one the keypad rejected them on first use.
         # "once" = 24 h, "once_today"/"once_1w"/"once_1m" use the window of the matching validity
         span = {"once": "24h", "once_today": "today", "once_1w": "1w", "once_1m": "1m"}.get(validity, validity)
         end = {"today": now.replace(hour=23, minute=59, second=59), "24h": now + timedelta(hours=24),
                "1w": now + timedelta(days=7), "1m": now + timedelta(days=30)}.get(span)
-        return (now, end) if end else (None, None)
+        if valid_until:
+            end = dt_util.as_local(valid_until)
+        if not end:
+            if valid_from:
+                raise HomeAssistantError(self.t["err_no_end"])
+            return None, None
+        start = dt_util.as_local(valid_from) if valid_from else min(now, end - timedelta(minutes=1))
+        if end <= start or start.timestamp() < 0 or end.timestamp() > 0xFFFFFFFF:   # 4-byte Unix seconds
+            raise HomeAssistantError(self.t["err_period"])
+        return start, end
 
-    async def enroll(self, person: str, what: str, validity: str = "permanent", pin: str | None = None) -> dict:
+    async def enroll(self, person: str, what: str, validity: str = "permanent", pin: str | None = None,
+                     valid_from: datetime | None = None, valid_until: datetime | None = None) -> dict:
         self._no_management()
         if self.running and not self.running.done():
             raise HomeAssistantError(self.t["err_running"])
@@ -480,7 +491,9 @@ class Manager:
                 raise HomeAssistantError(self.t["err_pin"])
         else:
             pin = None
-        start, end = self._period(validity)
+        start, end = self._period(validity, valid_from, valid_until)
+        if end and end <= dt_util.now():
+            raise HomeAssistantError(self.t["err_period"])
         once = validity.startswith("once")
         if once and kind != PIN:
             raise HomeAssistantError(self.t["err_once"])
@@ -825,7 +838,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
     async def enroll(m: Manager, call: ServiceCall):
         return await m.enroll(call.data.get("person") or m.current_person(), call.data.get("what") or m.choice["what"],
-                              call.data.get("validity") or m.choice["validity"], call.data.get("pin"))
+                              call.data.get("validity") or m.choice["validity"], call.data.get("pin"),
+                              call.data.get("valid_from"), call.data.get("valid_until"))
 
     async def update(m: Manager, call: ServiceCall) -> None:
         entry_id, unknown = _selected(m, call)
@@ -863,8 +877,9 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     what = vol.All(lambda v: "palm_right" if v == "palm" else v, vol.In(list(WHAT_OPTIONS)))
     base = {vol.Optional("config_entry_id"): cv.string, vol.Optional("entity_id"): cv.entity_id}
     person = {vol.Optional("person"): cv.string, vol.Optional("what"): what}
+    period = {vol.Optional("valid_from"): cv.datetime, vol.Optional("valid_until"): cv.datetime}
     services = {
-        "enroll": (enroll, {**person, vol.Optional("validity"): vol.In(VALIDITY_OPTIONS),
+        "enroll": (enroll, {**person, vol.Optional("validity"): vol.In(VALIDITY_OPTIONS), **period,
                             vol.Optional("pin"): vol.All(cv.string, vol.Match(r"^\d{6,12}$"))}),
         "update": (update, {vol.Optional("entry_id"): cv.string, **person}),
         "delete": (delete, {vol.Optional("entry_id"): cv.string}),

@@ -1,9 +1,11 @@
-"""Time limits for every kind, and the keypad's clock."""
+"""Time limits: every kind, own periods, and the keypad's clock."""
+from datetime import timedelta
 import time
 
 import pytest
 
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
 
 from custom_components.switchbot_keypad_manager.const import DOMAIN
 
@@ -30,6 +32,25 @@ async def test_permanent_is_unchanged(hass, manager, keypad):
     entry = (await call(hass, "enroll", person="Anna", what="face", validity="permanent"))["entry"]
     assert entry["valid_until"] is None and keypad.stored["face", entry["keypad_slot"]] is None
     assert "570F5205010002" in keypad.sent and keypad.clock is None
+
+
+async def test_own_period(hass, manager, keypad):
+    start, end = (dt_util.now().replace(microsecond=0) + timedelta(days=d) for d in (2, 4))
+    entry = (await call(hass, "enroll", person="Anna", what="face", valid_from=start.isoformat(),
+                        valid_until=end.isoformat()))["entry"]
+    assert keypad.stored["face", entry["keypad_slot"]] == (start.timestamp(), end.timestamp())
+    # without a time zone it is the one of Home Assistant
+    entry = (await call(hass, "enroll", person="Anna", what="palm_left",
+                        valid_until=end.replace(tzinfo=None).isoformat()))["entry"]
+    assert keypad.stored["palm", entry["keypad_slot"]][1] == end.timestamp()
+
+
+@pytest.mark.parametrize("period", [{"valid_from": 4, "valid_until": 2}, {"valid_until": -1}, {"valid_from": 1}])
+async def test_impossible_period(hass, manager, keypad, period):
+    period = {k: (dt_util.now() + timedelta(days=d)).isoformat() for k, d in period.items()}
+    with pytest.raises(HomeAssistantError):
+        await call(hass, "enroll", person="Anna", what="face", **period)
+    assert not keypad.sent and not manager.entries
 
 
 async def test_refused_period_leaves_no_face_behind(hass, manager, keypad):

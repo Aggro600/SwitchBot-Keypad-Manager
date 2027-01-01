@@ -607,6 +607,14 @@
           "name": "Validity",
           "description": "Time limit (empty = \"Validity\" select)."
         },
+        "valid_from": {
+          "name": "Valid from",
+          "description": "Start of your own period (empty = now)."
+        },
+        "valid_until": {
+          "name": "Valid until",
+          "description": "End of your own period, replaces the one of Validity."
+        },
         "pin": {
           "name": "PIN",
           "description": "PIN code with 6–12 digits (only for \"PIN code\"). Never stored or shown."
