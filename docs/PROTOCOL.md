@@ -24,12 +24,13 @@ Byte 4 (`570F52xx`) selects the credential group: `02` PIN, `03` NFC card, `04` 
 | Fingerprint confirm | `570F520405 <slot>` | `01 <slot> …` |
 | Fingerprint delete | `570F520403 <slot>` | `01 …` |
 | **Face** end previous enrollment | `570F520506` | `01` |
-| Face start | `570F5205010002` | `01 <slot>` |
+| Face start | `570F520501 <type> 02` (type 00 permanent, 01 time-limited) | `01 <slot>` |
 | Face status | poll `570F530106` | done when `byte5 == 1` |
+| Face validity (after the capture, before the confirm) | `570F520502 <slot> <from> <until>` | `01` |
 | Face confirm | `570F520505 <slot>` | `01 <slot> 01` |
 | Face test (app only) | `570F52050701` / `570F52050702` | |
 | Face delete | `570F520503 <slot>` | `01 …` |
-| **Palm** | as face with group `06`: end `570F520606`, start `570F5206010002`, status byte5 == 1, confirm `570F520605 <slot>`, delete `570F520603 <slot>` (verified) | |
+| **Palm** | as face with group `06`: end `570F520606`, start `570F520601 <type> 02`, status byte5 == 1, validity `570F520602 <slot> <from> <until>`, confirm `570F520605 <slot>`, delete `570F520603 <slot>` (verified) | |
 | **NFC** start | `570F520301 <type> 02` | `01 <slot>` |
 | NFC status | poll `570F530106` | `byte2`: 1 ok, 2 failed, 3 duplicate, 4 timeout |
 | NFC validity / confirm / delete | `570F520303 <slot> <from> <until>` / `570F520307 <slot>` / `570F520304 <slot>` | |

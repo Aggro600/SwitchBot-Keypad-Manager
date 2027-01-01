@@ -33,6 +33,7 @@ REPAUSE_SECONDS = 30
 # connection attempts would keep a shared Bluetooth adapter busy (issue #7, lock "unavailable" meanwhile)
 QUICK_SECONDS = 20
 DELETE = {PIN: "570F520205", NFC: "570F520304", FINGERPRINT: "570F520403", FACE: "570F520503", PALM: "570F520603"}
+SET_VALIDITY = {PIN: "570F520203", NFC: "570F520303", FINGERPRINT: "570F520402", FACE: "570F520502", PALM: "570F520602"}
 SET_CLOCK = "57000501"
 
 
@@ -287,7 +288,7 @@ class Keypad:
                     raise KeypadError(f"Keypad did not start the enrollment ({data.hex()})")
                 slot = data[1]
                 if limited:
-                    await self.command(f"570F520402{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
+                    await self.command(f"{SET_VALIDITY[kind]}{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
                 await report("finger")
                 outcome = await self._wait(
                     # byte 3: high nibble = captures so far, low nibble = result (0 running, 1 complete, 3 exists).
@@ -305,7 +306,7 @@ class Keypad:
             if kind in (FACE, PALM):
                 group = "05" if kind == FACE else "06"
                 await self.command(f"570F52{group}06")       # end a previous enrollment
-                data = await self.command(f"570F52{group}010002")
+                data = await self.command(f"570F52{group}01" + ("01" if limited else "00") + "02")
                 if data[0] != 1:
                     raise KeypadError(f"Keypad did not start the enrollment ({data.hex()})")
                 slot = data[1]
@@ -314,6 +315,11 @@ class Keypad:
                 if outcome != "done":
                     await self._cleanup(kind, slot)
                     raise KeypadError(self._reason(outcome, ""))
+                if limited:
+                    data = await self.command(f"{SET_VALIDITY[kind]}{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
+                    if data[0] != 1:   # never leave a face or palm behind that should have been limited
+                        await self._cleanup(kind, slot)
+                        raise KeypadError(f"Keypad refused the time limit ({data.hex()})")
                 await self.command(f"570F52{group}05{_h(slot)}")
                 await self._verify(kind, slot, before)
                 await self.command(f"570F52{group}06", attempts=2)   # leave enrollment mode
@@ -334,7 +340,7 @@ class Keypad:
                     await self._cleanup(NFC, slot)
                     raise KeypadError(self._reason(outcome, "This card is already enrolled"))
                 if limited:
-                    await self.command(f"570F520303{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
+                    await self.command(f"{SET_VALIDITY[kind]}{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
                 await self.command(f"570F520307{_h(slot)}")
                 await self._verify(NFC, slot, before)
                 return {"slot": slot}
@@ -354,7 +360,7 @@ class Keypad:
                 raise KeypadError(f"Keypad refused the PIN ({data.hex()})")
         slot = data[2] if len(data) > 2 else data[1]
         if limited:
-            await self.command(f"570F520203{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
+            await self.command(f"{SET_VALIDITY[PIN]}{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
         await report("pin_done")
         return {"slot": slot}
 

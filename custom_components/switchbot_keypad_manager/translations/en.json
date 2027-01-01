@@ -605,7 +605,7 @@
         },
         "validity": {
           "name": "Validity",
-          "description": "Time limit (PIN, finger, NFC; empty = \"Validity\" select)."
+          "description": "Time limit (empty = \"Validity\" select)."
         },
         "pin": {
           "name": "PIN",

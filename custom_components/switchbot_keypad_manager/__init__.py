@@ -484,8 +484,6 @@ class Manager:
         once = validity.startswith("once")
         if once and kind != PIN:
             raise HomeAssistantError(self.t["err_once"])
-        if end and kind not in (PIN, FINGERPRINT, NFC):
-            raise HomeAssistantError(self.t["err_limit"])
         self.cancel_event.clear()
         self.running = asyncio.current_task()
         await self.set_status("starting", who=person, what=self.t["kind"][kind])

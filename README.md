@@ -21,7 +21,7 @@ fingerprints, faces, palms, PIN codes and NFC cards, see *who* unlocked *how*, a
 - **Administrators only** – everything that changes credentials on the keypad is an admin-only action
   (enroll, update, delete, delete everything, assign, sync, cancel). A guest dashboard cannot touch the door.
   PIN codes are only passed to the action and are never stored, shown, logged or returned.
-- **Time limits** for fingerprints, PIN codes and NFC cards (today, 24 h, 1 week, 1 month) and one-time PINs (one unlock within today, 24 h, 1 week or 1 month).
+- **Time limits** for every kind of credential (today, 24 h, 1 week, 1 month) and one-time PINs (one unlock within today, 24 h, 1 week or 1 month).
 - **Who unlocked how** – "Anna (right thumb) via Fingerprint · 08:15" as a sensor, a logbook entry and an event
   for your automations.
 - **Approval with fallback (optional)** – per person: *always*, *blocked*, *automation only*, *only 6:00–22:00*,

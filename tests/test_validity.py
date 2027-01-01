@@ -1,7 +1,9 @@
-"""Time limits and the keypad's clock."""
+"""Time limits for every kind, and the keypad's clock."""
 import time
 
 import pytest
+
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.switchbot_keypad_manager.const import DOMAIN
 
@@ -10,7 +12,8 @@ async def call(hass, service, **data):
     return await hass.services.async_call(DOMAIN, service, data, blocking=True, return_response=True)
 
 
-@pytest.mark.parametrize(("what", "kind"), [("pin_custom", "pin"), ("thumb_left", "fingerprint"), ("nfc_card", "nfc")])
+@pytest.mark.parametrize(("what", "kind"), [("pin_custom", "pin"), ("thumb_left", "fingerprint"), ("nfc_card", "nfc"),
+                                            ("face", "face"), ("palm_left", "palm")])
 async def test_limited_for_every_kind(hass, manager, keypad, what, kind):
     pin = {"pin": "482915"} if kind == "pin" else {}
     entry = (await call(hass, "enroll", person="Anna", what=what, validity="24h", **pin))["entry"]
@@ -27,6 +30,14 @@ async def test_permanent_is_unchanged(hass, manager, keypad):
     entry = (await call(hass, "enroll", person="Anna", what="face", validity="permanent"))["entry"]
     assert entry["valid_until"] is None and keypad.stored["face", entry["keypad_slot"]] is None
     assert "570F5205010002" in keypad.sent and keypad.clock is None
+
+
+async def test_refused_period_leaves_no_face_behind(hass, manager, keypad):
+    keypad.refuse = "570F520502"
+    with pytest.raises(HomeAssistantError, match="refused the time limit"):
+        await call(hass, "enroll", person="Anna", what="face", validity="today")
+    assert not keypad.stored and not manager.entries
+    assert "570F52050300" in keypad.sent
 
 
 async def test_clock_refused_is_only_a_warning(hass, manager, keypad, caplog):

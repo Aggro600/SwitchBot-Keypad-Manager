@@ -605,7 +605,7 @@
         },
         "validity": {
           "name": "Gültigkeit",
-          "description": "Befristung (PIN, Finger, NFC; leer = Auswahl „Gültigkeit“)."
+          "description": "Befristung (leer = Auswahl „Gültigkeit“)."
         },
         "pin": {
           "name": "PIN",
