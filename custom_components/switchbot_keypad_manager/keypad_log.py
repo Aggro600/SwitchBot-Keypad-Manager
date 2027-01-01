@@ -2,6 +2,9 @@
 
 Every read costs battery and keeps the keypad connected for 10 to 15 s, so the question is when it is worth it:
 - The lock opens: read right away. This is the only clear sign, and it covers every normal unlock.
+- The counter in the keypad's advertisements changes: read at most once per interval. It goes up with every attempt, but
+  also after each connection and when nobody is there, in steps that look the same (measured on a Keypad Vision Pro).
+  So this finds rejected attempts late rather than never, and the interval is up to the user.
 - The action read_log: for automations that know better, for example somebody waiting in front of the door.
 """
 from __future__ import annotations
@@ -17,7 +20,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
-from .const import ATTEMPT_EVENT, CONF_LOG_LOCK, CONF_READ_LOG, KINDS
+from .const import ATTEMPT_EVENT, CONF_LOG_INTERVAL, CONF_LOG_LOCK, CONF_READ_LOG, KINDS, LOG_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,6 +29,7 @@ RECENT = 180                     # s; on the first read, older records go to the
 NEWS_MAX = 86400                 # s; the same for later reads, which report everything since the read before
 WAIT = 3                         # s the keypad needs to write an attempt to its log
 RETRY = 20                       # s until the second try if the keypad did not answer after the lock opened
+RETRY_COUNTER = 120              # s, the same after a change of the counter
 
 
 class KeypadLog:
@@ -37,10 +41,16 @@ class KeypadLog:
         self._reading = asyncio.Lock()       # an automation and the timer may want to read at the same time
         self._read_at: float | None = None   # last read that worked
         self._timer: CALLBACK_TYPE | None = None
+        self._next = 0.0
 
     @property
     def watching(self) -> bool:
         return bool(self.manager.entry.options.get(CONF_READ_LOG)) and not self.manager.events_only
+
+    @property
+    def interval(self) -> float:
+        """Seconds between two reads because of the counter, 0 = only the lock and the action."""
+        return float(self.manager.entry.options.get(CONF_LOG_INTERVAL, LOG_INTERVAL)) * 60
 
     async def read(self) -> int:
         """Fetch new records, returns how many. What happened since the last read becomes an event."""
@@ -50,7 +60,7 @@ class KeypadLog:
             since = max(min(self._read_at or now, now) - RECENT, now - NEWS_MAX)
             known = {r["id"] for r in self.records}
             new = [self._named(r) for r in await m.keypad.read_log(known)]
-            self._read_at = now
+            self._read_at, self._next = now, time.monotonic() + self.interval
             if not new:
                 return 0
             self.records = [*new, *self.records][:KEEP]
@@ -103,6 +113,12 @@ class KeypadLog:
             self._plan(WAIT, retry=True)
 
     @callback
+    def counter(self, old: int | None, new: int | None) -> None:
+        """Counter from the advertisements."""
+        if self.watching and self.interval and None not in (old, new) and old != new and not self._timer:
+            self._plan(max(WAIT, self._next - time.monotonic()))
+
+    @callback
     def _plan(self, delay: float, *, retry: bool = False) -> None:
         self.stop()
 
@@ -112,6 +128,7 @@ class KeypadLog:
                 await self.read()
             except HomeAssistantError as err:    # asleep again, out of range, enrollment running
                 _LOGGER.debug("%s: log not read: %s", self.manager.entry.title, err)
+                self._next = time.monotonic() + min(self.interval, RETRY_COUNTER)
                 if retry and not self._timer:
                     self._plan(RETRY)
 

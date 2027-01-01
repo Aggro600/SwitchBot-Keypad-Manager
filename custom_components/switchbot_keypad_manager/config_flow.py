@@ -18,8 +18,8 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
-    CONF_ADDRESS, CONF_AUTO_READ, CONF_BRIDGE, CONF_ENCRYPTION_KEY, CONF_KEY_ID, CONF_LOG_LOCK, CONF_MODEL,
-    CONF_PERSONS, CONF_READ_LOG, CONF_TYPE, DOMAIN, KEYPAD_MODELS, LOCK_MODELS, EVENT_MODELS, TYPE_EVENTS,
+    CONF_ADDRESS, CONF_AUTO_READ, CONF_BRIDGE, CONF_ENCRYPTION_KEY, CONF_KEY_ID, CONF_LOG_INTERVAL, CONF_LOG_LOCK, CONF_MODEL,
+    CONF_PERSONS, CONF_READ_LOG, CONF_TYPE, DOMAIN, KEYPAD_MODELS, LOCK_MODELS, EVENT_MODELS, LOG_INTERVAL, TYPE_EVENTS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -276,4 +276,7 @@ class KeypadManagerOptionsFlow(OptionsFlow):
             fields[vol.Optional(CONF_READ_LOG, default=options.get(CONF_READ_LOG, False))] = bool
             fields[vol.Optional(CONF_LOG_LOCK, description={"suggested_value": options.get(CONF_LOG_LOCK)})] = (
                 selector.EntitySelector(selector.EntitySelectorConfig(domain="lock")))
+            fields[vol.Optional(CONF_LOG_INTERVAL, default=options.get(CONF_LOG_INTERVAL, LOG_INTERVAL))] = (
+                selector.NumberSelector(selector.NumberSelectorConfig(
+                    min=0, max=1440, step=1, unit_of_measurement="min", mode=selector.NumberSelectorMode.BOX)))
         return self.async_show_form(step_id="init", data_schema=vol.Schema(fields))

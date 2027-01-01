@@ -16,6 +16,8 @@ CONF_PERSONS = "persons"             # person.* entities offered in the person s
 CONF_AUTO_READ = "auto_read"         # read settings on start / every 12 h (off = only on the button or after a change)
 CONF_READ_LOG = "read_log"           # read the keypad's log by itself: who unlocked, without a bridge
 CONF_LOG_LOCK = "log_lock"           # lock entity: read the log as soon as it opens
+CONF_LOG_INTERVAL = "log_interval"   # min between two reads because of the keypad's counter, 0 = never
+LOG_INTERVAL = 15
 AUTO_READ_DELAY = 180                # s after start: let Bluetooth settle first (issue #6)
 
 BRIDGE_UNLOCK_EVENT = "esphome.switchbot_keypad_unlock"

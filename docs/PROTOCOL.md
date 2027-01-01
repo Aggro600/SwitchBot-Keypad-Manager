@@ -72,6 +72,10 @@ The time comes from the keypad's clock, so set it first. Verified on a Keypad Vi
 | `04` lock button | `00` locked, `01` failed | |
 | `05` alarm | `00` battery low, `01` locked out after failed attempts, `02` tamper | |
 
+Manufacturer data byte 6 (`sequence_number` in PySwitchbot) goes up with every attempt, but also after
+each connection, when the keypad wakes, and now and then while nobody is there. The steps do not tell these apart (seen:
+1 for a wrong PIN, 3 for a fingerprint, 1 to 3 at rest). A face that is not recognized leaves no record in the log.
+
 ## Keypad settings (verified on a Keypad Vision Pro)
 
 | Setting | Read `570F53…` reply | Write `570F52…` |

@@ -2,6 +2,7 @@
 import asyncio
 from datetime import timedelta
 import time
+from unittest.mock import patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events, async_fire_time_changed
@@ -71,6 +72,16 @@ async def test_assign_unknown_pin_with_its_real_slot(hass, manager, keypad):
     assert manager.entries[1]["keypad_slot"] == 12 and manager.last["person"] == "Anna"
 
 
+@pytest.fixture
+def watching(config):
+    config["options"]["read_log"] = True
+
+
+async def test_off_by_default(hass, manager, keypad):
+    manager.log.counter(1, 2)
+    assert manager.log._timer is None
+
+
 LOCK = "lock.front_door"
 
 
@@ -81,7 +92,8 @@ async def wait(hass, seconds):
 
 @pytest.fixture
 def with_lock(config):
-    config["options"] |= {"read_log": True, "log_lock": LOCK}
+    """No reads because of the counter, only because of the lock."""
+    config["options"] |= {"read_log": True, "log_lock": LOCK, "log_interval": 0}
 
 
 async def test_reads_when_the_lock_opens(hass, with_lock, manager, keypad):
@@ -91,6 +103,7 @@ async def test_reads_when_the_lock_opens(hass, with_lock, manager, keypad):
     for state in ("unavailable", "unlocked", "locked"):       # back online and locking are no reason to read
         hass.states.async_set(LOCK, state)
         await hass.async_block_till_done()
+    manager.log.counter(1, 2)
     assert manager.log._timer is None
     for state in ("unlocking", "unlocked"):
         hass.states.async_set(LOCK, state)
@@ -113,6 +126,21 @@ async def test_second_try_when_the_lock_opens(hass, with_lock, manager, keypad):
     assert len(unlocked) == 1 and manager.log._timer is None
 
 
+async def test_counter_reads_once_per_interval(hass, watching, manager, keypad):
+    """The counter also goes up after our own read: that must not lead to one read after the other."""
+    now = [10000.0]
+    with patch("custom_components.switchbot_keypad_manager.keypad_log.time.monotonic", lambda: now[0]), \
+            patch("custom_components.switchbot_keypad_manager.keypad_log.async_call_later") as later:
+        manager.log.counter(1, 2)
+        manager.log.counter(2, 9)
+        assert [c.args[1] for c in later.call_args_list] == [3]
+        await later.call_args.args[2](None)
+        now[0] += 100
+        manager.log.counter(9, 10)                            # a wrong PIN looks the same: late, but not lost
+        assert later.call_args.args[1] == 15 * 60 - 100
+        manager.log._timer = None
+
+
 async def test_everything_since_the_last_read_is_news(hass, manager, keypad):
     """The action may be called by an automation at any time, also long after the attempt."""
     attempts = async_capture_events(hass, ATTEMPT_EVENT)
@@ -132,3 +160,22 @@ async def test_two_reads_at_once_report_once(hass, manager, keypad):
     assert sorted(await asyncio.gather(manager.log.read(), manager.log.read())) == [0, 1]
     await hass.async_block_till_done()
     assert len(unlocked) == 1 and len(manager.log.records) == 1
+
+
+async def test_silent_keypad_is_no_error(hass, watching, manager, keypad, caplog):
+    keypad.refuse = "57001401"
+    manager.log.counter(1, 2)
+    await wait(hass, 4)
+    assert "57001401" in "".join(keypad.sent) and "ERROR" not in caplog.text and manager.log._timer is None
+
+
+async def test_advertisement_starts_a_read(hass, watching, manager, keypad):
+    class Info:
+        device = advertisement = None
+        rssi = -60
+
+    for number in (1, 1, 2):
+        adv = type("Adv", (), {"data": {"data": {"battery": 70, "sequence_number": number}}})
+        with patch("switchbot.parse_advertisement_data", return_value=adv):
+            manager.handle_advertisement(Info, None)
+        assert (manager.log._timer is not None) is (number == 2)

@@ -250,6 +250,7 @@ class Manager:
             return
         self.rssi = service_info.rssi
         if data != self.adv:
+            self.log.counter(self.adv.get("sequence_number"), data.get("sequence_number"))
             self.adv = dict(data)
             async_dispatcher_send(self.hass, ADV_SIGNAL.format(self.entry.entry_id))
 

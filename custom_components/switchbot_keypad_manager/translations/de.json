@@ -88,12 +88,14 @@
           "bridge": "Keypad-Bridge (ESPHome-Gerät)",
           "auto_read": "Einstellungen automatisch lesen",
           "read_log": "Entsperrungen ohne Bridge erkennen",
-          "log_lock": "Schloss"
+          "log_lock": "Schloss",
+          "log_interval": "Nach anderen Versuchen suchen, höchstens alle"
         },
         "data_description": {
           "auto_read": "An: Keypad-/Schloss-Einstellungen 3 min nach dem Start und alle 12 h lesen (ein kurzer Versuch – wird übersprungen, wenn das Gerät belegt ist, z. B. durch eine Keypad-Bridge). Aus: nur mit dem Knopf *Einstellungen lesen* und nach einer Änderung.",
           "read_log": "An: Die Integration liest das Protokoll des Keypads per Bluetooth. *Zuletzt entsperrt*, Logbuch und Ereignisse gehen damit ohne Keypad-Bridge. Jedes Auslesen kostet etwas Akku im Keypad. Regeln und Freigabe brauchen weiterhin die Bridge.",
-          "log_lock": "Das Schloss, das dieses Keypad öffnet. Sobald es aufsperrt, wird das Protokoll gelesen."
+          "log_lock": "Das Schloss, das dieses Keypad öffnet. Sobald es aufsperrt, wird das Protokoll gelesen.",
+          "log_interval": "Findet auch abgelehnte Versuche und Entsperrungen, bei denen das Schloss schon offen war. Kürzer: schneller gemeldet, aber mehr Akku. 0: nur wenn das Schloss aufsperrt oder mit der Aktion *read_log*."
         }
       }
     }
