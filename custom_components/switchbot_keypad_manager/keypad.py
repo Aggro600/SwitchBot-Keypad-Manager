@@ -33,6 +33,7 @@ REPAUSE_SECONDS = 30
 # connection attempts would keep a shared Bluetooth adapter busy (issue #7, lock "unavailable" meanwhile)
 QUICK_SECONDS = 20
 DELETE = {PIN: "570F520205", NFC: "570F520304", FINGERPRINT: "570F520403", FACE: "570F520503", PALM: "570F520603"}
+SET_CLOCK = "57000501"
 
 
 class KeypadError(HomeAssistantError):
@@ -146,6 +147,13 @@ class Keypad:
             self._paused_at = None
             if self.after is not None:
                 await self.after()
+
+    async def set_clock(self) -> None:
+        """Set the keypad's clock to now (UTC). The keypad checks time limits with its own clock: if that is wrong, it
+        rejects a limited credential right away or lets it in for too long. Call with the lock held."""
+        reply = await self.command(f"{SET_CLOCK}{int(time.time()):016X}")
+        if reply[0] != 1:
+            _LOGGER.warning("Keypad did not accept the time (%s) - time limits may be off", reply.hex())
 
     async def enroll(self, kind: str, **kwargs) -> dict:
         """Enroll a new credential (see _enroll); the connection is dropped afterwards."""
@@ -269,6 +277,8 @@ class Keypad:
                     before = None
             if kind != PIN:
                 await self._wait_idle()
+            if limited:
+                await self.set_clock()
             if kind == PIN:
                 return await self._pin(limited, once, valid_from, valid_until, report, pin)
             if kind == FINGERPRINT:

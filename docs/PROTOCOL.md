@@ -12,6 +12,7 @@ Byte 4 (`570F52xx`) selects the credential group: `02` PIN, `03` NFC card, `04` 
 
 | Purpose | Command | Reply |
 |---|---|---|
+| Set clock (UTC; time limits are checked against it) | `57000501 00000000 <now>` | `01` |
 | Counts | `570F530100` | `01 pin nfc finger duress_pin duress_finger face palm` |
 | Enrollment status (poll ~1/s) | `570F530106` | see below; `09` = busy |
 | **PIN** add | `570F520202 <packet> FF <type> <len> <digits…>` (type 00 permanent, 01 time-limited, 02 one-time; payload split into 11-byte packets, `<packet>` = total<<4 \| index) | `01 10 <slot>` |
@@ -32,6 +33,8 @@ Byte 4 (`570F52xx`) selects the credential group: `02` PIN, `03` NFC card, `04` 
 | **NFC** start | `570F520301 <type> 02` | `01 <slot>` |
 | NFC status | poll `570F530106` | `byte2`: 1 ok, 2 failed, 3 duplicate, 4 timeout |
 | NFC validity / confirm / delete | `570F520303 <slot> <from> <until>` / `570F520307 <slot>` / `570F520304 <slot>` | |
+
+Clock command: [KifKick/ha-switchbot-ble](https://github.com/KifKick/ha-switchbot-ble) (MIT).
 
 Delete replies carry the remaining count: fingerprint/face/palm `01 <count>`, PIN `01 <count> …`, NFC `01`
 (use the count command). Deleting an empty slot succeeds without changing the count.

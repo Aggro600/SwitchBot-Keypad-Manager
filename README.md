@@ -367,6 +367,8 @@ More examples (one combined automation vs. one automation per case): [docs/examp
   (PIN/card up to about a minute). Slots of known entries are never touched. The SwitchBot app may still show deleted ones.
 - **Verified on hardware** (Keypad Vision Pro): enroll, unlock report and delete for PIN, NFC card, fingerprint, face
   and left/right palm – each checked against the keypad's own count.
+- **Time limits** are checked by the keypad with its own clock. The integration sets that clock whenever it writes a
+  time limit, otherwise a wrong clock makes the keypad reject a valid credential.
 - **NFC card:** hold the card to the keypad **within about 5 s** after *Enroll* – the keypad only listens that long.
 - **Never delete an empty NFC slot by hand** (e.g. with your own raw commands): the keypad still counts its card
   counter down; below zero it reports 255 cards and refuses every new card until it is removed from and re-added to

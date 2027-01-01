@@ -112,6 +112,8 @@ und Alarme. *Löschen* entfernt nur den Namen aus der Liste.
 - Was hier angelernt wird, kennt die **SwitchBot-App** nicht; die Namen liegen in Home Assistant.
 - **An echter Hardware geprüft** (Keypad Vision Pro): Anlernen, Entsperr-Meldung und Löschen für PIN, NFC-Karte,
   Finger, Gesicht und Handfläche rechts/links – jeweils mit der Zählung im Keypad.
+- **Befristungen** prüft das Keypad mit seiner eigenen Uhr. Die Integration stellt sie jedes Mal, wenn sie einen
+  Zeitraum überträgt. Geht die Uhr falsch, lehnt das Keypad sonst auch gültige Zugänge ab.
 - **NFC-Karte:** nach *Anlernen* die Karte **innerhalb von ca. 5 s** ans Keypad halten – länger wartet es nicht.
 - **Nie einen leeren NFC-Platz selbst löschen** (z. B. mit eigenen Roh-Befehlen): das Keypad zählt seinen Kartenzähler
   trotzdem herunter; unter 0 meldet es 255 Karten und nimmt keine neue mehr an, bis es in der SwitchBot-App entfernt und

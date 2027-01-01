@@ -1,4 +1,8 @@
-"""Time limits."""
+"""Time limits and the keypad's clock."""
+import time
+
+import pytest
+
 from custom_components.switchbot_keypad_manager.const import DOMAIN
 
 
@@ -6,7 +10,28 @@ async def call(hass, service, **data):
     return await hass.services.async_call(DOMAIN, service, data, blocking=True, return_response=True)
 
 
+@pytest.mark.parametrize(("what", "kind"), [("pin_custom", "pin"), ("thumb_left", "fingerprint"), ("nfc_card", "nfc")])
+async def test_limited_for_every_kind(hass, manager, keypad, what, kind):
+    pin = {"pin": "482915"} if kind == "pin" else {}
+    entry = (await call(hass, "enroll", person="Anna", what=what, validity="24h", **pin))["entry"]
+    start, end = keypad.stored[kind, entry["keypad_slot"]]
+    assert end - start == 86400 and abs(start - time.time()) < 5
+    assert abs(keypad.clock - time.time()) < 5
+    # the clock is set before the credential is started, so it is right when the keypad checks the period
+    clock = next(i for i, c in enumerate(keypad.sent) if c.startswith("57000501"))
+    begin = next(i for i, c in enumerate(keypad.sent) if c.startswith("570F52") and c[8:10] in ("01", "02"))
+    assert clock < begin
+
+
 async def test_permanent_is_unchanged(hass, manager, keypad):
     entry = (await call(hass, "enroll", person="Anna", what="face", validity="permanent"))["entry"]
     assert entry["valid_until"] is None and keypad.stored["face", entry["keypad_slot"]] is None
     assert "570F5205010002" in keypad.sent and keypad.clock is None
+
+
+async def test_clock_refused_is_only_a_warning(hass, manager, keypad, caplog):
+    """An older firmware without the clock command must still get its PINs."""
+    keypad.refuse = "57000501"
+    await call(hass, "enroll", person="Anna", what="pin_custom", pin="482915", validity="once_1w")
+    assert "did not accept the time" in caplog.text and len(manager.entries) == 1
+    assert "482915" not in caplog.text
