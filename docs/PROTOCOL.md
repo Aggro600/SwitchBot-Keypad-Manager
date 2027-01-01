@@ -59,6 +59,19 @@ Slots: fingerprints are stored from keypad slot 10 on (first fingerprint = 10). 
 the keypad bridge reports `slot - 10` for slots ≥ 10 (faces use slots below 10 and are reported unchanged).
 After too many failed attempts the keypad locks itself for a while (lockout alarm in the SwitchBot integration).
 
+## Log
+
+`57001401 <time>` sets the cursor (use now), then every `57001403` returns one record, newest first:
+`01 ?? ?? <time, 4 bytes> <number> <source> <action> <value>`. The log ends with an all-zero time or `FF FF FF`.
+The time comes from the keypad's clock, so set it first. Verified on a Keypad Vision Pro; layout and codes from
+[KifKick/ha-switchbot-ble](https://github.com/KifKick/ha-switchbot-ble) (MIT), which also confirmed it on a Keypad Vision.
+
+| Source | Action | Value |
+|---|---|---|
+| `01` PIN, `02` NFC, `03` fingerprint, `06` face, `08` palm | `00` opened, `01` recognized but the lock did not open, `02` not recognized, `03` outside its period | keypad slot, `FF` unknown |
+| `04` lock button | `00` locked, `01` failed | |
+| `05` alarm | `00` battery low, `01` locked out after failed attempts, `02` tamper | |
+
 ## Keypad settings (verified on a Keypad Vision Pro)
 
 | Setting | Read `570F53…` reply | Write `570F52…` |

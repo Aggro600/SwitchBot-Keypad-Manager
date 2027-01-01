@@ -731,6 +731,20 @@
         }
       }
     },
+    "read_log": {
+      "name": "Protokoll lesen",
+      "description": "Liest das Protokoll im Keypad: wer was wann versucht hat, auch Fehlversuche. Geht ohne Keypad-Bridge. Nur für Administratoren.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Keypad",
+          "description": "Nur bei mehreren Keypads nötig."
+        },
+        "entity_id": {
+          "name": "Keypad-Entität",
+          "description": "Statt Keypad: eine beliebige Entität des Keypads, z. B. der Status-Sensor."
+        }
+      }
+    },
     "delete_all": {
       "name": "Alles löschen (Keypad + Liste)",
       "description": "Löscht ALLE Zugänge im Keypad und leert die Liste. Nur für Administratoren.",

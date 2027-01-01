@@ -35,6 +35,14 @@ QUICK_SECONDS = 20
 DELETE = {PIN: "570F520205", NFC: "570F520304", FINGERPRINT: "570F520403", FACE: "570F520503", PALM: "570F520603"}
 SET_VALIDITY = {PIN: "570F520203", NFC: "570F520303", FINGERPRINT: "570F520402", FACE: "570F520502", PALM: "570F520602"}
 SET_CLOCK = "57000501"
+CLOCK_SECONDS = 12 * 3600   # the log is read often, the clock does not need to be set every time
+LOG_CURSOR, LOG_NEXT = "57001401", "57001403"
+LOG_MAX = 50                # records per read
+# source byte of a log record -> (kind, result per action byte)
+_RESULTS = {0: "opened", 1: "failed", 2: "unknown", 3: "expired"}
+LOG_SOURCES = {1: (PIN, _RESULTS), 2: (NFC, _RESULTS), 3: (FINGERPRINT, _RESULTS), 6: (FACE, _RESULTS), 8: (PALM, _RESULTS),
+               4: ("lock_button", {0: "locked", 1: "failed"}),
+               5: ("alarm", {0: "low_battery", 1: "lockout", 2: "tamper"})}
 
 
 class KeypadError(HomeAssistantError):
@@ -55,6 +63,16 @@ def _h(n: int) -> str:
 
 def _ts(seconds: float) -> str:
     return f"{int(seconds) & 0xFFFFFFFF:08X}"
+
+
+def parse_log(reply: bytes) -> dict | None:
+    """One record of the keypad's log, None after the last one."""
+    if len(reply) < 11 or reply[0] != 1 or not any(reply[3:7]) or reply[8:11] == b"\xff\xff\xff":
+        return None
+    source, action, value = reply[8:11]
+    kind, results = LOG_SOURCES.get(source, (f"source_{source}", {}))
+    return {"id": reply[3:11].hex(), "time": int.from_bytes(reply[3:7], "big"), "kind": kind,
+            "result": results.get(action, f"action_{action}"), "keypad_slot": value}
 
 
 class _KeypadDevice:
@@ -97,6 +115,7 @@ class Keypad:
         self.before = None
         self.after = None
         self._paused_at: float | None = None
+        self._clock_at: float | None = None
 
     def _device(self):
         from homeassistant.components import bluetooth
@@ -155,6 +174,30 @@ class Keypad:
         reply = await self.command(f"{SET_CLOCK}{int(time.time()):016X}")
         if reply[0] != 1:
             _LOGGER.warning("Keypad did not accept the time (%s) - time limits may be off", reply.hex())
+        self._clock_at = time.monotonic()
+
+    async def read_log(self, known: set[str]) -> list[dict]:
+        """New records of the keypad's log (every attempt: what, which slot, result), newest first."""
+        records: list[dict] = []
+        async with self.lock:
+            try:
+                # few attempts: a keypad that sleeps again does not answer (see QUICK_SECONDS)
+                reply = await self.command(f"{LOG_CURSOR}{_ts(time.time() + 60)}", attempts=2, retry=1)
+                if reply[0] != 1:
+                    raise KeypadError(f"Keypad does not hand out its log ({reply.hex()})")
+                while len(records) < LOG_MAX:
+                    record = parse_log(await self.command(LOG_NEXT))
+                    if record is None or record["id"] in known:
+                        break
+                    records.append(record)
+                if self._clock_at is None or time.monotonic() - self._clock_at > CLOCK_SECONDS:
+                    try:
+                        await self.set_clock()   # the next records need the right time
+                    except KeypadError as err:   # asleep again: keep what was read
+                        _LOGGER.debug("Clock not set after reading the log: %s", err)
+            finally:
+                await self.release()
+        return records
 
     async def set_validity(self, kind: str, slot: int, valid_from: float, valid_until: float) -> None:
         """Change the period of a credential that was enrolled with a time limit."""

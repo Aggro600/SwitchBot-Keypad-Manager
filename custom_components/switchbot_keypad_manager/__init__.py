@@ -7,6 +7,7 @@ optionally, approve or deny each keypad unlock with per-person rules.
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 import re
 from datetime import datetime, timedelta
 import logging
@@ -33,6 +34,7 @@ from .const import (
     RULE_OPTIONS, UNLOCKED_EVENT, VALIDITY_OPTIONS, WHAT_OPTIONS, WINDOW_DEFAULT, WINDOWS, DAY_NAMES,
 )
 from .keypad import DELETE as DELETE_CMD, PAUSE_SECONDS, SLOT_RANGE, Keypad, KeypadError, KeyRejected, NotStored
+from .keypad_log import KeypadLog
 from .texts import detail_text, texts
 
 _LOGGER = logging.getLogger(__name__)
@@ -95,6 +97,8 @@ class Manager:
         self.cancel_event = asyncio.Event()
         self.keypad.before = self._bridge_pause
         self.keypad.after = self._bridge_resume
+        self.log = KeypadLog(self)
+        self.bridge_unlocks: deque[tuple[str, int, datetime]] = deque(maxlen=50)   # reported by the bridge
 
     @property
     def events_only(self) -> bool:
@@ -136,12 +140,14 @@ class Manager:
         self.unlocks_allowed = data.get("unlocks_allowed", True)
         self.fallback_mode = data.get("fallback_mode", "all")
         self.pending = data.get("pending", {})
+        self.log.records = data.get("log", [])
 
     async def save(self) -> None:
         await self.store.async_save({
             "entries": self.entries, "persons": self.extra_persons, "last": self.last, "counts": self.counts,
             "rules": self.rules, "unknown_rule": self.unknown_rule, "approval": self.approval,
-            "unlocks_allowed": self.unlocks_allowed, "fallback_mode": self.fallback_mode, "pending": self.pending})
+            "unlocks_allowed": self.unlocks_allowed, "fallback_mode": self.fallback_mode, "pending": self.pending,
+            "log": self.log.records})
         self.notify_entities()
         self.push_fallback()
 
@@ -258,16 +264,25 @@ class Manager:
         self.link = {**self.link, "connected": connected, "last_connected" if connected else "last_disconnected": now}
         self.notify_entities()
 
-    # ---------- unlock events from the keypad bridge ----------
-    def _match_unlock(self, kind: str, slot: int) -> dict | None:
+    # ---------- unlocks: from the keypad bridge or the keypad's log ----------
+    def entry_for(self, kind: str, keypad_slot: int) -> dict | None:
+        """Entry of a credential whose real keypad slot is known (from the keypad's log)."""
+        return next((e for e in self.entries if e["kind"] == kind and (
+            e["keypad_slot"] == keypad_slot if e.get("keypad_slot") is not None
+            else e["slot"] == reported_index(keypad_slot))), None)
+
+    def _match_unlock(self, kind: str, slot: int, keypad_slot: int | None = None) -> dict | None:
         """Entry that unlocked. Assigns an unknown credential that was marked for a person."""
-        match = next((e for e in self.entries if e["kind"] == kind and e["slot"] == slot), None)
+        if keypad_slot is None:
+            match = next((e for e in self.entries if e["kind"] == kind and e["slot"] == slot), None)
+        else:
+            match = self.entry_for(kind, keypad_slot)
         if match is None and kind in self.pending:
             # an unknown credential was marked for a person ("Update entry" on "Unknown – …"): assign it now
             want = self.pending.pop(kind)
             was_selected = self.choice["entry"] in self.unknown_labels() or self.choice["entry"] == NO_ENTRY
             match = self.new_entry(kind, slot, want["person"], want.get("detail", ""), source="assigned",
-                                   keypad_slot=keypad_slot_from_index(kind, slot))
+                                   keypad_slot=keypad_slot_from_index(kind, slot) if keypad_slot is None else keypad_slot)
             self.entries.append(match)
             if was_selected:
                 self.choice["entry"] = self.label(match)
@@ -280,6 +295,15 @@ class Manager:
         return match
 
     @callback
+    def handle_log_unlock(self, kind: str, keypad_slot: int, when: datetime) -> None:
+        """Unlock found in the keypad's log. The door is already open, so there is nothing to decide."""
+        slot = reported_index(keypad_slot)
+        if any((k, s) == (kind, slot) and abs((at - when).total_seconds()) < 60 for k, s, at in self.bridge_unlocks):
+            return   # the bridge has already reported it
+        match = self._match_unlock(kind, slot, keypad_slot)
+        self._unlocked(match, kind, slot, rule=self.decide(match)[1], when=when, source="log", keypad_slot=keypad_slot)
+
+    @callback
     def handle_bridge_event(self, event: Event) -> None:
         data = event.data
         if data.get("bridge") != self.bridge:
@@ -289,6 +313,7 @@ class Manager:
             slot = int(data.get("index"))
         except (TypeError, ValueError):
             return
+        self.bridge_unlocks.append((kind, slot, dt_util.now()))
         match = self._match_unlock(kind, slot)
         decision, rule = self.decide(match)
         if not self.unlocks_allowed:
@@ -303,7 +328,8 @@ class Manager:
 
     @callback
     def _unlocked(self, match: dict | None, kind: str, slot: int, *, rule: str, decision: str = "open",
-                  unlocks_off: bool = False, allowed: bool | None = None) -> None:
+                  unlocks_off: bool = False, allowed: bool | None = None, when: datetime | None = None,
+                  source: str = "bridge", keypad_slot: int | None = None) -> None:
         """Last unlock, event and logbook entry."""
         kind_text = self.t["kind"].get(kind, kind)
         if match:
@@ -311,13 +337,13 @@ class Manager:
             self.unassigned = None
         else:
             text = f"{self.t['unknown']} ({kind_text} {slot})"
-            self.unassigned = {"kind": kind, "slot": slot}
+            self.unassigned = {"kind": kind, "slot": slot, "keypad_slot": keypad_slot}
         # decision: open | denied | event_only (only meaningful with checking on or unlocks off; otherwise the bridge
         # always opens)
         self.last = {"person": match["person"] if match else None, "detail": (match.get("detail") or "") if match else "",
                      "text": text, "kind": kind, "kind_text": kind_text, "slot": slot, "rule": rule,
                      "decision": decision, "unlocks_off": unlocks_off, "allowed": allowed,
-                     "time": dt_util.now().isoformat()}
+                     "time": (when or dt_util.now()).isoformat(), "source": source}
         self.hass.bus.async_fire(UNLOCKED_EVENT, {"keypad": self.entry.title, "config_entry_id": self.entry.entry_id,
                                                   "entry_id": match["id"] if match else None, **self.last})
         self.hass.async_create_task(self.save())
@@ -753,8 +779,9 @@ class Manager:
         what_kind, detail = WHAT_OPTIONS.get(what, (kind, ""))
         if what_kind != kind:
             detail = ""
+        keypad_slot = self.unassigned.get("keypad_slot")
         entry = self.new_entry(kind, slot, person, detail, source="assigned",
-                               keypad_slot=keypad_slot_from_index(kind, slot))
+                               keypad_slot=keypad_slot_from_index(kind, slot) if keypad_slot is None else keypad_slot)
         self.entries.append(entry)
         self.unassigned = None
         self.last.update({"text": self.who(entry), "person": person, "detail": detail})
@@ -776,7 +803,7 @@ class Manager:
         self.entries.append(entry)
         if person not in self.persons():
             self.extra_persons.append(person)
-        if self.unassigned == {"kind": kind, "slot": slot}:
+        if self.unassigned and (self.unassigned["kind"], self.unassigned["slot"]) == (kind, slot):
             self.unassigned = None
             self.last.update({"text": self.who(entry), "person": person, "detail": detail})
         self.choice["entry"] = self.label(entry)
@@ -818,6 +845,16 @@ class Manager:
             finally:
                 await self.keypad.release()
         await self.save()
+
+    async def read_log(self) -> dict:
+        """Read the keypad's log now. Returns the number of new records and everything that is known."""
+        self._no_management()
+        if self.running and not self.running.done():
+            raise HomeAssistantError(self.t["err_running"])
+        new = await self.log.read()
+        return {"new": new, "log": [
+            {"time": dt_util.as_local(dt_util.utc_from_timestamp(r["time"])).isoformat(),
+             **{k: r[k] for k in ("kind", "result", "person", "detail", "keypad_slot")}} for r in self.log.records]}
 
     def cancel(self) -> None:
         self.cancel_event.set()
@@ -915,6 +952,9 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     async def sync(m: Manager, call: ServiceCall) -> None:
         await m.sync()
 
+    async def read_log(m: Manager, call: ServiceCall):
+        return await m.read_log()
+
     async def delete_all(m: Manager, call: ServiceCall) -> None:
         await m.delete_all()
 
@@ -936,12 +976,13 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         "assign_last": (assign_last, person),
         "add_entry": (add_entry, {vol.Required("kind"): vol.In(list(KINDS)), vol.Required("slot"): vol.All(vol.Coerce(int), vol.Range(min=0, max=99)), **person}),
         "sync": (sync, {}),
+        "read_log": (read_log, {}),
         "delete_all": (delete_all, {}),
         "cancel": (cancel, {}),
     }
     for name, (work, fields) in services.items():
         async_register_admin_service(hass, DOMAIN, name, handler(work), vol.Schema({**base, **fields}),
-                                     SupportsResponse.OPTIONAL if name in ("enroll", "set_validity", "add_entry") else SupportsResponse.NONE)
+                                     SupportsResponse.OPTIONAL if name in ("enroll", "set_validity", "add_entry", "read_log") else SupportsResponse.NONE)
     return True
 
 

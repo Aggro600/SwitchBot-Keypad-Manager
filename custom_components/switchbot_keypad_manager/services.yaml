@@ -117,6 +117,16 @@ sync:
       selector:
         entity:
           integration: switchbot_keypad_manager
+read_log:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: switchbot_keypad_manager
+    entity_id:
+      selector:
+        entity:
+          integration: switchbot_keypad_manager
 delete_all:
   fields:
     config_entry_id:

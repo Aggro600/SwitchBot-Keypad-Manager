@@ -19,6 +19,7 @@ AUTO_READ_DELAY = 180                # s after start: let Bluetooth settle first
 BRIDGE_UNLOCK_EVENT = "esphome.switchbot_keypad_unlock"
 BRIDGE_CONNECTION_EVENT = "esphome.switchbot_keypad_connection"   # bridge on_keypad_connection (issue #11)
 UNLOCKED_EVENT = f"{DOMAIN}_unlocked"
+ATTEMPT_EVENT = f"{DOMAIN}_attempt"   # from the keypad's log: an attempt that did not open
 
 # Credential kinds, same names as the bridge "method"
 PIN, NFC, FINGERPRINT, FACE, PALM = "pin", "nfc", "fingerprint", "face", "palm"

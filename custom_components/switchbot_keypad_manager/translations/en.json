@@ -731,6 +731,20 @@
         }
       }
     },
+    "read_log": {
+      "name": "Read log",
+      "description": "Reads the keypad's own log: who tried what and when, also failed attempts. Works without a keypad bridge. Administrators only.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Keypad",
+          "description": "Only needed with several keypads."
+        },
+        "entity_id": {
+          "name": "Keypad entity",
+          "description": "Instead of Keypad: any entity of the keypad, e.g. its status sensor."
+        }
+      }
+    },
     "delete_all": {
       "name": "Delete everything (keypad + list)",
       "description": "Deletes ALL credentials on the keypad and clears the list. Administrators only.",
