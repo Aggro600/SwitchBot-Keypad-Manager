@@ -605,7 +605,15 @@
         },
         "validity": {
           "name": "Validity",
-          "description": "Time limit (PIN, finger, NFC; empty = \"Validity\" select)."
+          "description": "Time limit (empty = \"Validity\" select)."
+        },
+        "valid_from": {
+          "name": "Valid from",
+          "description": "Start of your own period (empty = now)."
+        },
+        "valid_until": {
+          "name": "Valid until",
+          "description": "End of your own period, replaces the one of Validity."
         },
         "pin": {
           "name": "PIN",
@@ -636,6 +644,36 @@
         "what": {
           "name": "What",
           "description": "Finger, face, palm, PIN code or NFC card (empty = \"What\" select)."
+        }
+      }
+    },
+    "set_validity": {
+      "name": "Change period",
+      "description": "Changes the period of a credential that was enrolled with a time limit, without enrolling it again. A period in the past switches it off. Administrators only.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Keypad",
+          "description": "Only needed with several keypads."
+        },
+        "entity_id": {
+          "name": "Keypad entity",
+          "description": "Instead of Keypad: any entity of the keypad, e.g. its status sensor."
+        },
+        "entry_id": {
+          "name": "Entry",
+          "description": "ID from the \"entries\" attribute of the Credentials sensor (empty = \"Entry\" select)."
+        },
+        "validity": {
+          "name": "Validity",
+          "description": "New period from now on. Instead: Valid from / Valid until."
+        },
+        "valid_from": {
+          "name": "Valid from",
+          "description": "Start of your own period (empty = now)."
+        },
+        "valid_until": {
+          "name": "Valid until",
+          "description": "End of your own period, replaces the one of Validity."
         }
       }
     },

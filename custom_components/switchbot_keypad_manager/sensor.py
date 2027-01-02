@@ -97,7 +97,7 @@ class Credentials(KeypadEntity, SensorEntity):
             "entries": [{"id": e["id"], "label": m.label(e), "effective_rule": m.decide(e)[1], "decision_now": m.decide(e)[0] if m.unlocks_allowed else "denied",
                          "person": e["person"], "detail": e.get("detail", ""), "kind": e["kind"],
                          "slot": e["slot"], "keypad_slot": e.get("keypad_slot"), "rule": e.get("rule") or "inherit",
-                         "windows": [dict(w) for w in m.windows(e)], "fallback": e.get("fallback", True), "valid_until": e.get("valid_until"), "source": e.get("source")}
+                         "windows": [dict(w) for w in m.windows(e)], "fallback": e.get("fallback", True), "valid_from": e.get("valid_from"), "valid_until": e.get("valid_until"), "source": e.get("source")}
                         for e in ordered],
             "list": "\n".join(m.label(e) for e in ordered),
             "on_keypad": {m.t["kind"].get(k, k): n for k, n in m.counts.items()},
