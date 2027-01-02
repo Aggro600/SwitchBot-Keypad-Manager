@@ -59,7 +59,7 @@ After too many failed attempts the keypad locks itself for a while (lockout alar
 |---|---|---|
 | Lock button | `0101` → `01 <01 off / 02 on / 03 timed>` | `0101 <01/02> 0000` |
 | Keypad disabled | `0102` → `01 <01 no / 02 yes>` | `0102 <01/02>` |
-| Tamper alarm | basic info `5702` byte9 (01 off / 02 on); `0103` does not reflect it | `0103 <01/02>` |
+| Tamper alarm | basic info `5702` byte9 (01 off / 02 on); `0103` does not reflect it | `0103 <01/02>`, `0103 03` = clear the active alarm (from [KifKick/ha-switchbot-ble](https://github.com/KifKick/ha-switchbot-ble), MIT; not yet tested here) |
 | Voice language | `010D` → `01 <01 English / 04 German>` | `010D <v>` |
 | Backlight, level, key tone | `0104` → `01 <mode 01 off/02 auto/03 on> <level> <tone 01/02>` | `0104 <mode> <level> <tone>` (`00` = keep) |
 | Fast unlock | `0107` → `01 <00 off / 01 always / 02 auto>` | `0107 <v>` |

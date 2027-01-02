@@ -419,6 +419,9 @@
       },
       "kp_refresh": {
         "name": "Keypad-Einstellungen lesen"
+      },
+      "clear_tamper_alarm": {
+        "name": "Demontagealarm abstellen"
       }
     },
     "switch": {

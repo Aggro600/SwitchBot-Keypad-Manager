@@ -419,6 +419,9 @@
       },
       "kp_refresh": {
         "name": "Read keypad settings"
+      },
+      "clear_tamper_alarm": {
+        "name": "Clear tamper alarm"
       }
     },
     "switch": {
