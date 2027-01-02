@@ -23,6 +23,7 @@ class FakeKeypad:
     def __init__(self) -> None:
         self.sent: list[str] = []
         self.refuse = ""                     # prefix of a command that is answered with 05
+        self.silent: tuple[str, ...] = ()    # prefixes of commands that get no answer
         self.clock: int | None = None
         self.stored: dict[tuple[str, int], tuple[int, int] | None] = {}
         self.log: list[bytes] = []           # newest first
@@ -40,10 +41,12 @@ class FakeKeypad:
     def _slot(self, kind: str) -> int:
         return next(n for n in range(10 if kind in ("fingerprint", "pin") else 0, 99) if (kind, n) not in self.stored)
 
-    async def raw_command(self, cmd: str, retry: int | None = None) -> bytes:
+    async def raw_command(self, cmd: str, retry: int | None = None) -> bytes | None:
         self.sent.append(cmd)
         if self.refuse and cmd.startswith(self.refuse):
             return b"\x05"
+        if cmd.startswith(self.silent):
+            return None
         if cmd.startswith("57000501"):
             self.clock = int(cmd[8:], 16)
             return b"\x01"

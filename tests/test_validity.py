@@ -62,6 +62,24 @@ async def test_refused_period_leaves_no_face_behind(hass, manager, keypad):
     assert "570F52050300" in keypad.sent
 
 
+@pytest.mark.parametrize(("what", "group"), [("face", "05"), ("palm_left", "06")])
+async def test_no_answer_leaves_no_face_or_palm_behind(hass, manager, keypad, what, group):
+    keypad.silent = (f"570F52{group}02",)
+    with pytest.raises(HomeAssistantError, match="not set: Keypad does not respond") as error:
+        await call(hass, "enroll", person="Anna", what=what, validity="today")
+    assert "may still be" not in str(error.value)
+    assert not keypad.stored and not manager.entries
+    assert keypad.sent[-2:] == [f"570F52{group}06", f"570F52{group}0300"]   # enrollment ended, slot deleted
+    assert not any(c.startswith(f"570F52{group}05") for c in keypad.sent)   # never confirmed
+
+
+async def test_error_says_when_the_credential_could_not_be_deleted(hass, manager, keypad):
+    keypad.silent = ("570F520502", "570F520503")
+    with pytest.raises(HomeAssistantError, match="may still be on the keypad"):
+        await call(hass, "enroll", person="Anna", what="face", validity="today")
+    assert not manager.entries
+
+
 async def test_change_switch_off_and_on(hass, manager, keypad):
     entry = (await call(hass, "enroll", person="Anna", what="thumb_left", validity="today"))["entry"]
     slot = entry["keypad_slot"]
