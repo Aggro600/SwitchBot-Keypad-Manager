@@ -21,7 +21,7 @@ fingerprints, faces, palms, PIN codes and NFC cards, see *who* unlocked *how*, a
 - **Administrators only** – everything that changes credentials on the keypad is an admin-only action
   (enroll, update, delete, delete everything, assign, sync, cancel). A guest dashboard cannot touch the door.
   PIN codes are only passed to the action and are never stored, shown, logged or returned.
-- **Time limits** for fingerprints, PIN codes and NFC cards (today, 24 h, 1 week, 1 month) and one-time PINs (one unlock within today, 24 h, 1 week or 1 month).
+- **Time limits** for every kind of credential (today, 24 h, 1 week, 1 month or your own from/until) and one-time PINs (one unlock within today, 24 h, 1 week or 1 month). The period can be changed later without enrolling again.
 - **Who unlocked how** – "Anna (right thumb) via Fingerprint · 08:15" as a sensor, a logbook entry and an event
   for your automations.
 - **Approval with fallback (optional)** – per person: *always*, *blocked*, *automation only*, *only 6:00–22:00*,
@@ -83,7 +83,8 @@ fingerprints, faces, palms, PIN codes and NFC cards, see *who* unlocked *how*, a
 | Bluetooth | a Bluetooth adapter or ESPHome Bluetooth proxy in range of the keypad |
 | For "who unlocked" and approval | an ESP32 with the [switchbot-keypad-bridge](https://github.com/pierluigizagaria/switchbot-keypad-bridge) |
 
-Enrolling and deleting works without the bridge; the last-unlock sensor, rules and approval need it.
+Enrolling and deleting works without the bridge, and so does *who unlocked* with the option *Detect unlocks without a
+bridge* (see [below](#who-unlocked-without-a-bridge)). Rules and approval need the bridge.
 
 ## Installation
 
@@ -295,6 +296,26 @@ Available: last-unlock sensor, logbook entry and event, person / entry / unknown
 the bridge fallback. Not available: enrolling, deleting on the keypad, sync, keypad settings, battery and alarms.
 *Delete* only removes the name from the list.
 
+## Who unlocked, without a bridge
+
+The keypad keeps a log of every attempt. With *Configure → Detect unlocks without a bridge* the integration reads it over
+Bluetooth. *Last unlock*, the logbook, the device triggers and the event then work without extra hardware, and the pairing
+of keypad and lock stays as it is.
+
+- **Lock:** choose the lock the keypad opens, and the log is read as soon as it unlocks. The event follows some seconds
+  after the door.
+- **Interval:** rejected attempts, and unlocks while the lock was already open, have no such sign. The integration looks
+  for them at most every 15 minutes. Shorter means sooner, but more battery; 0 switches it off.
+- **From an automation:** `switchbot_keypad_manager.read_log` reads the log at any time and fires the events for
+  everything since the last read, for example when somebody has been at the door for a minute.
+- **With a bridge** the integration never reads the log on its own, even if the option is on: the bridge already reports
+  the unlocks. `read_log` still works, but pauses the bridge (if its firmware has `keypad_pause`). Some keypads only
+  reconnect to the bridge when a key is pressed, and until then it reports no unlocks.
+- Home Assistant only learns about an unlock, it cannot prevent one. Rules and approval still need the bridge.
+- Each read costs a little keypad battery, that is why it is off by default.
+- Attempts that did not open fire `switchbot_keypad_manager_attempt`, for example a guest whose time limit is over.
+- The last 200 records (time, kind, result, person) are kept in Home Assistant's storage.
+
 ## Actions and event
 
 All actions are **administrator only** (a non-admin user gets *Unauthorized*). Pick the keypad with
@@ -303,15 +324,21 @@ keypad. Fields that are left out are taken from the keypad's selects (*Person*, 
 dashboard button needs no data besides the keypad.
 
 - `switchbot_keypad_manager.enroll` – `person`, `what` (`thumb_right` … `little_left`, `face`, `palm_right`, `palm_left`,
-  `pin_custom`, `nfc_card`), `validity` (`permanent`, `today`, `24h`, `1w`, `1m`, `once`), `pin` (6–12 digits,
+  `pin_custom`, `nfc_card`), `validity` (`permanent`, `today`, `24h`, `1w`, `1m`, `once`) or your own
+  period with `valid_from` / `valid_until`, `pin` (6–12 digits,
   required for `pin_custom`); returns the entry (never the PIN). A one-time PIN works for one unlock within
   its window: `once_today`, `once` (24 hours), `once_1w` or `once_1m`.
 - `switchbot_keypad_manager.update` – `entry_id`, optional `person` and `what` (the kind stays the same). On an
   *Unknown – …* selection the person is marked and assigned on the next unlock of that kind.
+- `switchbot_keypad_manager.set_validity` – new period for a credential enrolled with a time limit: `entry_id` and
+  `validity` (`today`, `24h`, `1w`, `1m`) or `valid_from` / `valid_until`. A `valid_until` in the past switches the
+  credential off without deleting it, a later call switches it on again. Returns the entry.
 - `switchbot_keypad_manager.delete` – `entry_id` (from the `entries` attribute); deletes on the keypad and in the list.
 - `switchbot_keypad_manager.assign_last` – assigns the last unknown unlock to `person` / `what`.
 - `switchbot_keypad_manager.add_entry` – names a slot by hand: `kind` (`pin`, `nfc`, `fingerprint`, `face`, `palm`),
   `slot` (as reported by the bridge), `person`, optional `what`. List only, no keypad command (meant for the Keypad Touch).
+- `switchbot_keypad_manager.read_log` – reads the keypad's log now and returns it (`time`, `kind`, `result`, `person`,
+  `detail`, `keypad_slot`). Pauses a configured bridge, see [above](#who-unlocked-without-a-bridge).
 - `switchbot_keypad_manager.sync`, `switchbot_keypad_manager.delete_all`, `switchbot_keypad_manager.cancel`
 
 ```yaml
@@ -326,7 +353,9 @@ tap_action:
     entity_id: sensor.front_door_status
 ```
 - Event `switchbot_keypad_manager_unlocked` – `keypad`, `person`, `detail`, `kind`, `kind_text`, `slot`, `text`,
-  `rule`, `decision` (`open`, `denied`, `event_only`), `allowed`, `time`.
+  `rule`, `decision` (`open`, `denied`, `event_only`), `allowed`, `time`, `source` (`bridge`, `log`).
+- Event `switchbot_keypad_manager_attempt` (only from the keypad's log) – `keypad`, `person`, `detail`, `kind`,
+  `kind_text`, `result` (`failed` = recognized, but the lock did not open, `unknown`, `expired`), `time`.
 
 ```yaml
 triggers:
@@ -367,6 +396,8 @@ More examples (one combined automation vs. one automation per case): [docs/examp
   (PIN/card up to about a minute). Slots of known entries are never touched. The SwitchBot app may still show deleted ones.
 - **Verified on hardware** (Keypad Vision Pro): enroll, unlock report and delete for PIN, NFC card, fingerprint, face
   and left/right palm – each checked against the keypad's own count.
+- **Time limits** are checked by the keypad with its own clock. The integration sets that clock whenever it writes a
+  time limit, otherwise a wrong clock makes the keypad reject a valid credential.
 - **NFC card:** hold the card to the keypad **within about 5 s** after *Enroll* – the keypad only listens that long.
 - **Never delete an empty NFC slot by hand** (e.g. with your own raw commands): the keypad still counts its card
   counter down; below zero it reports 255 cards and refuses every new card until it is removed from and re-added to

@@ -18,7 +18,7 @@ nicht erreichbar ist.
 - **Nur für Administratoren:** alles, was Zugänge im Keypad ändert, sind Admin-Aktionen (anlernen, ändern, löschen,
   alles löschen, zuordnen, abgleichen, abbrechen). Ein Gäste-Dashboard kommt an die Tür nicht heran. PIN-Codes gehen nur
   an die Aktion und werden nirgends gespeichert, angezeigt, protokolliert oder zurückgegeben.
-- **Befristung** für Finger, PIN und Karte (heute, 24 Stunden, 1 Woche, 1 Monat) und einmalige PINs (gelten für eine Entsperrung innerhalb von heute, 24 Stunden, 1 Woche oder 1 Monat).
+- **Befristung** für alle Arten von Zugängen (heute, 24 Stunden, 1 Woche, 1 Monat oder eigener Zeitraum), auch nachträglich änderbar ohne neues Anlernen, und einmalige PINs (gelten für eine Entsperrung innerhalb von heute, 24 Stunden, 1 Woche oder 1 Monat).
 - **Wer hat wie entsperrt:** „Anna (Daumen rechts) per Fingerabdruck · 08:15“ als Sensor, im Logbuch und als Ereignis
   für Automationen.
 - **Freigabe mit Notweg (optional):** pro Person *Immer*, *Gesperrt*, *Nur Automation*, *Nur 6–22 Uhr*, *Nur werktags 7–19 Uhr*,
@@ -101,7 +101,8 @@ und Alarme. *Löschen* entfernt nur den Namen aus der Liste.
 
 ## Gut zu wissen
 
-- **Aktionen statt Knöpfe:** `switchbot_keypad_manager.enroll`, `update`, `delete`, `assign_last`, `add_entry` (Platz benennen), `sync`,
+- **Aktionen statt Knöpfe:** `switchbot_keypad_manager.enroll`, `update`, `set_validity` (Zeitraum ändern),
+  `delete`, `assign_last`, `add_entry` (Platz benennen), `sync`, `read_log` (Protokoll lesen),
   `delete_all`, `cancel` – nur für Administratoren. Keypad über `config_entry_id` oder `entity_id` (eine beliebige
   Entität des Keypads, z. B. `sensor.keypad_haustur_status`); weggelassene Felder kommen aus den Auswahlen
   (*Person*, *Was*, *Gültigkeit*, *Eintrag*). Im Dashboard: Knopf mit `tap_action: perform-action`
@@ -112,6 +113,19 @@ und Alarme. *Löschen* entfernt nur den Namen aus der Liste.
 - Was hier angelernt wird, kennt die **SwitchBot-App** nicht; die Namen liegen in Home Assistant.
 - **An echter Hardware geprüft** (Keypad Vision Pro): Anlernen, Entsperr-Meldung und Löschen für PIN, NFC-Karte,
   Finger, Gesicht und Handfläche rechts/links – jeweils mit der Zählung im Keypad.
+- **Wer hat entsperrt, ohne Bridge:** Das Keypad führt selbst Protokoll. Mit *Konfigurieren → Entsperrungen ohne Bridge
+  erkennen* liest die Integration es per Bluetooth. *Zuletzt entsperrt*, Logbuch, Geräte-Auslöser und Ereignis gehen dann
+  ohne Zusatzgerät. Ist das *Schloss* ausgewählt, wird gelesen, sobald es aufsperrt. Abgelehnte Versuche und
+  Entsperrungen bei schon offenem Schloss findet die Integration über das *Intervall* (höchstens alle 15 Minuten; kürzer
+  heißt schneller, aber mehr Akku; 0 = aus). Automationen können mit `read_log` jederzeit selbst auslesen, zum Beispiel
+  wenn jemand eine Minute vor der Tür steht. Ist eine Bridge eingetragen, liest die Integration nie von selbst, denn die
+  Bridge meldet die Entsperrungen schon. `read_log` geht trotzdem, pausiert aber die Bridge (wenn ihre Firmware
+  `keypad_pause` hat). Manche Keypads verbinden sich erst beim nächsten Tastendruck wieder mit ihr, bis dahin meldet sie
+  keine Entsperrungen. Regeln und Freigabe brauchen weiterhin die Bridge. Jedes Auslesen kostet
+  etwas Akku, deshalb ist die Option anfangs aus. Versuche, die nicht öffnen, lösen `switchbot_keypad_manager_attempt`
+  aus. Die letzten 200 Einträge (Zeit, Art, Ergebnis, Person) bleiben in Home Assistant gespeichert.
+- **Befristungen** prüft das Keypad mit seiner eigenen Uhr. Die Integration stellt sie jedes Mal, wenn sie einen
+  Zeitraum überträgt. Geht die Uhr falsch, lehnt das Keypad sonst auch gültige Zugänge ab.
 - **NFC-Karte:** nach *Anlernen* die Karte **innerhalb von ca. 5 s** ans Keypad halten – länger wartet es nicht.
 - **Nie einen leeren NFC-Platz selbst löschen** (z. B. mit eigenen Roh-Befehlen): das Keypad zählt seinen Kartenzähler
   trotzdem herunter; unter 0 meldet es 255 Karten und nimmt keine neue mehr an, bis es in der SwitchBot-App entfernt und

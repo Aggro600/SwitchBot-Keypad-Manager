@@ -21,6 +21,12 @@ enroll:
         select:
           translation_key: validity
           options: ["permanent", "today", "24h", "1w", "1m", "once_today", "once", "once_1w", "once_1m"]
+    valid_from:
+      selector:
+        datetime:
+    valid_until:
+      selector:
+        datetime:
     pin:
       selector:
         text:
@@ -46,6 +52,30 @@ update:
         select:
           translation_key: what
           options: ["thumb_right", "index_right", "middle_right", "ring_right", "little_right", "thumb_left", "index_left", "middle_left", "ring_left", "little_left", "face", "palm_right", "palm_left", "pin_custom", "nfc_card"]
+set_validity:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: switchbot_keypad_manager
+    entity_id:
+      selector:
+        entity:
+          integration: switchbot_keypad_manager
+    entry_id:
+      selector:
+        text:
+    validity:
+      selector:
+        select:
+          translation_key: validity
+          options: ["today", "24h", "1w", "1m"]
+    valid_from:
+      selector:
+        datetime:
+    valid_until:
+      selector:
+        datetime:
 delete:
   fields:
     config_entry_id:
@@ -78,6 +108,16 @@ assign_last:
           translation_key: what
           options: ["thumb_right", "index_right", "middle_right", "ring_right", "little_right", "thumb_left", "index_left", "middle_left", "ring_left", "little_left", "face", "palm_right", "palm_left", "pin_custom", "nfc_card"]
 sync:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: switchbot_keypad_manager
+    entity_id:
+      selector:
+        entity:
+          integration: switchbot_keypad_manager
+read_log:
   fields:
     config_entry_id:
       selector:

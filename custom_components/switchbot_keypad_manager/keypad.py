@@ -33,6 +33,16 @@ REPAUSE_SECONDS = 30
 # connection attempts would keep a shared Bluetooth adapter busy (issue #7, lock "unavailable" meanwhile)
 QUICK_SECONDS = 20
 DELETE = {PIN: "570F520205", NFC: "570F520304", FINGERPRINT: "570F520403", FACE: "570F520503", PALM: "570F520603"}
+SET_VALIDITY = {PIN: "570F520203", NFC: "570F520303", FINGERPRINT: "570F520402", FACE: "570F520502", PALM: "570F520602"}
+SET_CLOCK = "57000501"
+CLOCK_SECONDS = 12 * 3600   # the log is read often, the clock does not need to be set every time
+LOG_CURSOR, LOG_NEXT = "57001401", "57001403"
+LOG_MAX = 50                # records per read
+# source byte of a log record -> (kind, result per action byte)
+_RESULTS = {0: "opened", 1: "failed", 2: "unknown", 3: "expired"}
+LOG_SOURCES = {1: (PIN, _RESULTS), 2: (NFC, _RESULTS), 3: (FINGERPRINT, _RESULTS), 6: (FACE, _RESULTS), 8: (PALM, _RESULTS),
+               4: ("lock_button", {0: "locked", 1: "failed"}),
+               5: ("alarm", {0: "low_battery", 1: "lockout", 2: "tamper"})}
 
 
 class KeypadError(HomeAssistantError):
@@ -53,6 +63,16 @@ def _h(n: int) -> str:
 
 def _ts(seconds: float) -> str:
     return f"{int(seconds) & 0xFFFFFFFF:08X}"
+
+
+def parse_log(reply: bytes) -> dict | None:
+    """One record of the keypad's log, None after the last one."""
+    if len(reply) < 11 or reply[0] != 1 or not any(reply[3:7]) or reply[8:11] == b"\xff\xff\xff":
+        return None
+    source, action, value = reply[8:11]
+    kind, results = LOG_SOURCES.get(source, (f"source_{source}", {}))
+    return {"id": reply[3:11].hex(), "time": int.from_bytes(reply[3:7], "big"), "kind": kind,
+            "result": results.get(action, f"action_{action}"), "keypad_slot": value}
 
 
 class _KeypadDevice:
@@ -95,6 +115,7 @@ class Keypad:
         self.before = None
         self.after = None
         self._paused_at: float | None = None
+        self._clock_at: float | None = None
 
     def _device(self):
         from homeassistant.components import bluetooth
@@ -146,6 +167,48 @@ class Keypad:
             self._paused_at = None
             if self.after is not None:
                 await self.after()
+
+    async def set_clock(self) -> None:
+        """Set the keypad's clock to now (UTC). The keypad checks time limits with its own clock: if that is wrong, it
+        rejects a limited credential right away or lets it in for too long. Call with the lock held."""
+        reply = await self.command(f"{SET_CLOCK}{int(time.time()):016X}")
+        if reply[0] != 1:
+            _LOGGER.warning("Keypad did not accept the time (%s) - time limits may be off", reply.hex())
+        self._clock_at = time.monotonic()
+
+    async def read_log(self, known: set[str]) -> list[dict]:
+        """New records of the keypad's log (every attempt: what, which slot, result), newest first."""
+        records: list[dict] = []
+        async with self.lock:
+            try:
+                # few attempts: a keypad that sleeps again does not answer (see QUICK_SECONDS)
+                reply = await self.command(f"{LOG_CURSOR}{_ts(time.time() + 60)}", attempts=2, retry=1)
+                if reply[0] != 1:
+                    raise KeypadError(f"Keypad does not hand out its log ({reply.hex()})")
+                while len(records) < LOG_MAX:
+                    record = parse_log(await self.command(LOG_NEXT))
+                    if record is None or record["id"] in known:
+                        break
+                    records.append(record)
+                if self._clock_at is None or time.monotonic() - self._clock_at > CLOCK_SECONDS:
+                    try:
+                        await self.set_clock()   # the next records need the right time
+                    except KeypadError as err:   # asleep again: keep what was read
+                        _LOGGER.debug("Clock not set after reading the log: %s", err)
+            finally:
+                await self.release()
+        return records
+
+    async def set_validity(self, kind: str, slot: int, valid_from: float, valid_until: float) -> None:
+        """Change the period of a credential that was enrolled with a time limit."""
+        async with self.lock:
+            try:
+                await self.set_clock()
+                reply = await self.command(f"{SET_VALIDITY[kind]}{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
+            finally:
+                await self.release()
+            if reply[0] != 1:
+                raise KeypadError(f"Keypad refused the time limit ({reply.hex()})")
 
     async def enroll(self, kind: str, **kwargs) -> dict:
         """Enroll a new credential (see _enroll); the connection is dropped afterwards."""
@@ -269,6 +332,8 @@ class Keypad:
                     before = None
             if kind != PIN:
                 await self._wait_idle()
+            if limited:
+                await self.set_clock()
             if kind == PIN:
                 return await self._pin(limited, once, valid_from, valid_until, report, pin)
             if kind == FINGERPRINT:
@@ -277,7 +342,7 @@ class Keypad:
                     raise KeypadError(f"Keypad did not start the enrollment ({data.hex()})")
                 slot = data[1]
                 if limited:
-                    await self.command(f"570F520402{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
+                    await self._limit(kind, slot, valid_from, valid_until)
                 await report("finger")
                 outcome = await self._wait(
                     # byte 3: high nibble = captures so far, low nibble = result (0 running, 1 complete, 3 exists).
@@ -295,7 +360,7 @@ class Keypad:
             if kind in (FACE, PALM):
                 group = "05" if kind == FACE else "06"
                 await self.command(f"570F52{group}06")       # end a previous enrollment
-                data = await self.command(f"570F52{group}010002")
+                data = await self.command(f"570F52{group}01" + ("01" if limited else "00") + "02")
                 if data[0] != 1:
                     raise KeypadError(f"Keypad did not start the enrollment ({data.hex()})")
                 slot = data[1]
@@ -304,6 +369,8 @@ class Keypad:
                 if outcome != "done":
                     await self._cleanup(kind, slot)
                     raise KeypadError(self._reason(outcome, ""))
+                if limited:
+                    await self._limit(kind, slot, valid_from, valid_until)
                 await self.command(f"570F52{group}05{_h(slot)}")
                 await self._verify(kind, slot, before)
                 await self.command(f"570F52{group}06", attempts=2)   # leave enrollment mode
@@ -324,7 +391,7 @@ class Keypad:
                     await self._cleanup(NFC, slot)
                     raise KeypadError(self._reason(outcome, "This card is already enrolled"))
                 if limited:
-                    await self.command(f"570F520303{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
+                    await self._limit(kind, slot, valid_from, valid_until, before)
                 await self.command(f"570F520307{_h(slot)}")
                 await self._verify(NFC, slot, before)
                 return {"slot": slot}
@@ -344,9 +411,58 @@ class Keypad:
                 raise KeypadError(f"Keypad refused the PIN ({data.hex()})")
         slot = data[2] if len(data) > 2 else data[1]
         if limited:
-            await self.command(f"570F520203{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
+            await self._limit(PIN, slot, valid_from, valid_until)
         await report("pin_done")
         return {"slot": slot}
+
+    async def _limit(self, kind: str, slot: int, valid_from: float, valid_until: float,
+                     before: int | None = None) -> None:
+        """Set the period of a new credential. If the keypad refuses it or does not answer, the credential is deleted
+        again: one that should be limited must never stay behind without its limit. before = cards on the keypad
+        before the enrollment (NFC only)."""
+        cause = None
+        try:
+            reply = await self.command(f"{SET_VALIDITY[kind]}{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
+            if reply[0] == 1:
+                return
+            reason = f"Keypad refused the time limit ({reply.hex()})"
+        except KeypadError as err:
+            cause, reason = err, f"Time limit not set: {err}"
+        if kind == FINGERPRINT:
+            deleted = await self._cleanup_capture(slot)
+        elif kind == NFC:
+            deleted = await self._cleanup_card(slot, before)
+        else:
+            deleted = await self._cleanup(kind, slot)
+        if not deleted:
+            reason += " – the new credential may still be on the keypad, please check and delete it there"
+        raise KeypadError(reason) from cause
+
+    async def _cleanup_capture(self, slot: int) -> bool:
+        """Free the slot of a fingerprint whose capture is already running. There is no command to stop a capture, so
+        let it run out and delete the slot once more, in case a finger was read meanwhile."""
+        await self._cleanup(FINGERPRINT, slot)
+        await asyncio.sleep(2)   # right after the start, the status can still be the one of the previous enrollment
+        try:
+            await self._wait_idle()
+        except KeypadError:
+            return False
+        return await self._cleanup(FINGERPRINT, slot)
+
+    async def _cleanup_card(self, slot: int, before: int | None) -> bool:
+        """Delete a card that was not confirmed yet, but only if the keypad has stored it (its count went up):
+        deleting an empty slot corrupts the card counter (see nfc_exists). True if no card is left behind."""
+        if before is None:
+            return False
+        try:
+            if (await self.counts(quick=True))[NFC] <= before:
+                return True
+            if not await self.nfc_exists(slot):
+                return False
+            reply = await self.command(DELETE[NFC] + _h(slot), attempts=2)
+        except KeypadError:
+            return False
+        return reply[0] == 1
 
     async def _verify(self, kind: str, slot: int, before: int | None) -> None:
         """Make sure the keypad really stored the credential (its count went up)."""
@@ -423,13 +539,17 @@ class Keypad:
         return {"duplicate": duplicate_text or "Already enrolled", "cancelled": "Cancelled",
                 "failed": "Enrollment failed", "timeout": "Timed out (90 s)"}.get(outcome, outcome)
 
-    async def _cleanup(self, kind: str, slot: int) -> None:
-        """Free a half-enrolled slot again."""
+    async def _cleanup(self, kind: str, slot: int) -> bool:
+        """Free a half-enrolled slot again. True if the keypad confirmed it."""
         if kind == NFC:
-            return   # never delete an unconfirmed NFC slot - it corrupts the card counter (see nfc_exists)
+            return False   # never delete an unconfirmed NFC slot - it corrupts the card counter (see nfc_exists)
         try:
             if kind in (FACE, PALM):
                 await self.command(f"570F52{'05' if kind == FACE else '06'}06", attempts=2)
-            await self.command(DELETE[kind] + _h(slot), attempts=2)
+            reply = await self.command(DELETE[kind] + _h(slot), attempts=2)
         except KeypadError:
-            _LOGGER.debug("Could not clean up %s slot %s", kind, slot)
+            reply = b""
+        if reply[:1] != b"\x01":
+            _LOGGER.debug("Could not clean up %s slot %s (%s)", kind, slot, reply.hex())
+            return False
+        return True

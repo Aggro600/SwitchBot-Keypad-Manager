@@ -14,11 +14,16 @@ EVENT_MODELS = ("Keypad Touch", "Keypad")   # keypads the bridge supports, but w
 CONF_BRIDGE = "bridge"               # "bridge" value in the keypad bridge event (ESPHome device name)
 CONF_PERSONS = "persons"             # person.* entities offered in the person selection
 CONF_AUTO_READ = "auto_read"         # read settings on start / every 12 h (off = only on the button or after a change)
+CONF_READ_LOG = "read_log"           # read the keypad's log by itself: who unlocked, without a bridge
+CONF_LOG_LOCK = "log_lock"           # lock entity: read the log as soon as it opens
+CONF_LOG_INTERVAL = "log_interval"   # min between two reads because of the keypad's counter, 0 = never
+LOG_INTERVAL = 15
 AUTO_READ_DELAY = 180                # s after start: let Bluetooth settle first (issue #6)
 
 BRIDGE_UNLOCK_EVENT = "esphome.switchbot_keypad_unlock"
 BRIDGE_CONNECTION_EVENT = "esphome.switchbot_keypad_connection"   # bridge on_keypad_connection (issue #11)
 UNLOCKED_EVENT = f"{DOMAIN}_unlocked"
+ATTEMPT_EVENT = f"{DOMAIN}_attempt"   # from the keypad's log: an attempt that did not open
 
 # Credential kinds, same names as the bridge "method"
 PIN, NFC, FINGERPRINT, FACE, PALM = "pin", "nfc", "fingerprint", "face", "palm"
@@ -32,6 +37,7 @@ WHAT_OPTIONS = {**{f: (FINGERPRINT, f) for f in FINGERS},
 
 # "once*" = one-time PIN, valid for one unlock within the window (issue #12)
 VALIDITY_OPTIONS = ["permanent", "today", "24h", "1w", "1m", "once_today", "once", "once_1w", "once_1m"]
+PERIOD_OPTIONS = ["today", "24h", "1w", "1m"]   # new period of a credential enrolled with a time limit
 RULE_OPTIONS = ["always", "blocked", "event_only", "daytime", "weekdays", "someone_home"]
 ENTRY_RULE_OPTIONS = ["inherit", "always", "blocked", "event_only", "time_window", "someone_home"]
 DAY_NAMES = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]

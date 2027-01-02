@@ -35,9 +35,12 @@
         "description": "Keypad wählen (sichtbar über Bluetooth von Home Assistant oder einen ESPHome-Bluetooth-Proxy) und die ESPHome-Keypad-Bridge, die meldet, wer entsperrt hat.",
         "data": {
           "address": "Keypad",
-          "bridge": "Keypad-Bridge (ESPHome-Gerät)",
+          "bridge": "Keypad-Bridge (ESPHome-Gerät, optional)",
           "name": "Name (optional)",
           "persons": "Personen in der Auswahl"
+        },
+        "data_description": {
+          "bridge": "Nur ein ESP32 mit der Firmware switchbot-keypad-bridge, kein Bluetooth-Proxy. Ohne Bridge leer lassen."
         }
       },
       "user": {
@@ -86,10 +89,17 @@
         "data": {
           "persons": "Personen in der Auswahl",
           "bridge": "Keypad-Bridge (ESPHome-Gerät)",
-          "auto_read": "Einstellungen automatisch lesen"
+          "auto_read": "Einstellungen automatisch lesen",
+          "read_log": "Entsperrungen ohne Bridge erkennen",
+          "log_lock": "Schloss",
+          "log_interval": "Nach anderen Versuchen suchen, höchstens alle"
         },
         "data_description": {
-          "auto_read": "An: Keypad-/Schloss-Einstellungen 3 min nach dem Start und alle 12 h lesen (ein kurzer Versuch – wird übersprungen, wenn das Gerät belegt ist, z. B. durch eine Keypad-Bridge). Aus: nur mit dem Knopf *Einstellungen lesen* und nach einer Änderung."
+          "bridge": "Nur ein ESP32 mit der Firmware switchbot-keypad-bridge, kein Bluetooth-Proxy. Ohne Bridge leer lassen.",
+          "auto_read": "An: Keypad-/Schloss-Einstellungen 3 min nach dem Start und alle 12 h lesen (ein kurzer Versuch – wird übersprungen, wenn das Gerät belegt ist, z. B. durch eine Keypad-Bridge). Aus: nur mit dem Knopf *Einstellungen lesen* und nach einer Änderung.",
+          "read_log": "An: Die Integration liest das Protokoll des Keypads per Bluetooth. *Zuletzt entsperrt*, Logbuch und Ereignisse gehen damit ohne Keypad-Bridge. Jedes Auslesen kostet etwas Akku im Keypad. Ohne Wirkung, solange eine Keypad-Bridge eingetragen ist: Sie meldet die Entsperrungen schon. Regeln und Freigabe brauchen weiterhin die Bridge.",
+          "log_lock": "Das Schloss, das dieses Keypad öffnet. Sobald es aufsperrt, wird das Protokoll gelesen.",
+          "log_interval": "Findet auch abgelehnte Versuche und Entsperrungen, bei denen das Schloss schon offen war. Kürzer: schneller gemeldet, aber mehr Akku. 0: nur wenn das Schloss aufsperrt oder mit der Aktion *read_log*."
         }
       }
     }
@@ -605,7 +615,15 @@
         },
         "validity": {
           "name": "Gültigkeit",
-          "description": "Befristung (PIN, Finger, NFC; leer = Auswahl „Gültigkeit“)."
+          "description": "Befristung (leer = Auswahl „Gültigkeit“)."
+        },
+        "valid_from": {
+          "name": "Gültig ab",
+          "description": "Beginn eines eigenen Zeitraums (leer = jetzt)."
+        },
+        "valid_until": {
+          "name": "Gültig bis",
+          "description": "Ende eines eigenen Zeitraums, ersetzt das der Gültigkeit."
         },
         "pin": {
           "name": "PIN",
@@ -636,6 +654,36 @@
         "what": {
           "name": "Was",
           "description": "Finger, Gesicht, Handfläche, PIN-Code oder NFC-Karte (leer = Auswahl „Was“)."
+        }
+      }
+    },
+    "set_validity": {
+      "name": "Zeitraum ändern",
+      "description": "Ändert den Zeitraum eines befristet angelernten Zugangs, ohne ihn neu anzulernen. Ein Zeitraum in der Vergangenheit schaltet ihn ab. Nur für Administratoren.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Keypad",
+          "description": "Nur bei mehreren Keypads nötig."
+        },
+        "entity_id": {
+          "name": "Keypad-Entität",
+          "description": "Statt Keypad: eine beliebige Entität des Keypads, z. B. der Status-Sensor."
+        },
+        "entry_id": {
+          "name": "Eintrag",
+          "description": "ID aus dem Attribut „entries“ des Sensors Zugänge (leer = Auswahl „Eintrag“)."
+        },
+        "validity": {
+          "name": "Gültigkeit",
+          "description": "Neuer Zeitraum ab jetzt. Stattdessen: Gültig ab / Gültig bis."
+        },
+        "valid_from": {
+          "name": "Gültig ab",
+          "description": "Beginn eines eigenen Zeitraums (leer = jetzt)."
+        },
+        "valid_until": {
+          "name": "Gültig bis",
+          "description": "Ende eines eigenen Zeitraums, ersetzt das der Gültigkeit."
         }
       }
     },
@@ -682,6 +730,20 @@
     "sync": {
       "name": "Mit Keypad abgleichen",
       "description": "Liest die Anzahl der Zugänge im Keypad. Nur für Administratoren.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Keypad",
+          "description": "Nur bei mehreren Keypads nötig."
+        },
+        "entity_id": {
+          "name": "Keypad-Entität",
+          "description": "Statt Keypad: eine beliebige Entität des Keypads, z. B. der Status-Sensor."
+        }
+      }
+    },
+    "read_log": {
+      "name": "Protokoll lesen",
+      "description": "Liest das Protokoll im Keypad: wer was wann versucht hat, auch Fehlversuche. Geht ohne Keypad-Bridge. Eine eingetragene Bridge pausiert dafür, und bei manchen Keypads verbindet sie sich erst wieder, wenn eine Taste gedrückt wird; bis dahin meldet sie keine Entsperrungen. Nur für Administratoren.",
       "fields": {
         "config_entry_id": {
           "name": "Keypad",

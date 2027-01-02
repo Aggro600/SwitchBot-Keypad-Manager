@@ -12,6 +12,7 @@ Byte 4 (`570F52xx`) selects the credential group: `02` PIN, `03` NFC card, `04` 
 
 | Purpose | Command | Reply |
 |---|---|---|
+| Set clock (UTC; time limits are checked against it) | `57000501 00000000 <now>` | `01` |
 | Counts | `570F530100` | `01 pin nfc finger duress_pin duress_finger face palm` |
 | Enrollment status (poll ~1/s) | `570F530106` | see below; `09` = busy |
 | **PIN** add | `570F520202 <packet> FF <type> <len> <digits…>` (type 00 permanent, 01 time-limited, 02 one-time; payload split into 11-byte packets, `<packet>` = total<<4 \| index) | `01 10 <slot>` |
@@ -23,15 +24,20 @@ Byte 4 (`570F52xx`) selects the credential group: `02` PIN, `03` NFC card, `04` 
 | Fingerprint confirm | `570F520405 <slot>` | `01 <slot> …` |
 | Fingerprint delete | `570F520403 <slot>` | `01 …` |
 | **Face** end previous enrollment | `570F520506` | `01` |
-| Face start | `570F5205010002` | `01 <slot>` |
+| Face start | `570F520501 <type> 02` (type 00 permanent, 01 time-limited) | `01 <slot>` |
 | Face status | poll `570F530106` | done when `byte5 == 1` |
+| Face validity (after the capture, before the confirm; also later) | `570F520502 <slot> <from> <until>` | `01` |
 | Face confirm | `570F520505 <slot>` | `01 <slot> 01` |
 | Face test (app only) | `570F52050701` / `570F52050702` | |
 | Face delete | `570F520503 <slot>` | `01 …` |
-| **Palm** | as face with group `06`: end `570F520606`, start `570F5206010002`, status byte5 == 1, confirm `570F520605 <slot>`, delete `570F520603 <slot>` (verified) | |
+| **Palm** | as face with group `06`: end `570F520606`, start `570F520601 <type> 02`, status byte5 == 1, validity `570F520602 <slot> <from> <until>`, confirm `570F520605 <slot>`, delete `570F520603 <slot>` (verified) | |
 | **NFC** start | `570F520301 <type> 02` | `01 <slot>` |
 | NFC status | poll `570F530106` | `byte2`: 1 ok, 2 failed, 3 duplicate, 4 timeout |
 | NFC validity / confirm / delete | `570F520303 <slot> <from> <until>` / `570F520307 <slot>` / `570F520304 <slot>` | |
+
+The validity commands also work later on credentials that were enrolled as time-limited; a period in the past blocks
+the credential without deleting it. Clock command: [KifKick/ha-switchbot-ble](https://github.com/KifKick/ha-switchbot-ble)
+(MIT).
 
 Delete replies carry the remaining count: fingerprint/face/palm `01 <count>`, PIN `01 <count> …`, NFC `01`
 (use the count command). Deleting an empty slot succeeds without changing the count.
@@ -52,6 +58,23 @@ of unknown slot, try the slots one by one and watch the count.
 Slots: fingerprints are stored from keypad slot 10 on (first fingerprint = 10). On unlock the keypad sends the slot and
 the keypad bridge reports `slot - 10` for slots ≥ 10 (faces use slots below 10 and are reported unchanged).
 After too many failed attempts the keypad locks itself for a while (lockout alarm in the SwitchBot integration).
+
+## Log
+
+`57001401 <time>` sets the cursor (use now), then every `57001403` returns one record, newest first:
+`01 ?? ?? <time, 4 bytes> <number> <source> <action> <value>`. The log ends with an all-zero time or `FF FF FF`.
+The time comes from the keypad's clock, so set it first. Verified on a Keypad Vision Pro; layout and codes from
+[KifKick/ha-switchbot-ble](https://github.com/KifKick/ha-switchbot-ble) (MIT), which also confirmed it on a Keypad Vision.
+
+| Source | Action | Value |
+|---|---|---|
+| `01` PIN, `02` NFC, `03` fingerprint, `06` face, `08` palm | `00` opened, `01` recognized but the lock did not open, `02` not recognized, `03` outside its period | keypad slot, `FF` unknown |
+| `04` lock button | `00` locked, `01` failed | |
+| `05` alarm | `00` battery low, `01` locked out after failed attempts, `02` tamper | |
+
+Manufacturer data byte 6 (`sequence_number` in PySwitchbot) goes up with every attempt, but also after
+each connection, when the keypad wakes, and now and then while nobody is there. The steps do not tell these apart (seen:
+1 for a wrong PIN, 3 for a fingerprint, 1 to 3 at rest). A face that is not recognized leaves no record in the log.
 
 ## Keypad settings (verified on a Keypad Vision Pro)
 
