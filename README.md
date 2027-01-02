@@ -87,9 +87,10 @@ Enrolling and deleting works without the bridge; the last-unlock sensor, rules a
 
 ## Installation
 
-1. HACS → search for **SwitchBot Keypad Manager** → *Download*, restart Home Assistant.
-   *Alternative* (before it is listed in HACS): HACS → ⋮ → *Custom repositories* →
-   `https://github.com/Aggro600/SwitchBot-Keypad-Manager` (type *Integration*), then download it.
+1. Home Assistant 2026.11 or newer: *Settings → Marketplace*, older versions: *HACS*. Search for
+   **SwitchBot Keypad Manager** and download it.
+   *Not found?* Add `https://github.com/Aggro600/SwitchBot-Keypad-Manager` there as a custom repository
+   (type *Integration*), then download it.
 2. Restart Home Assistant.
 3. *Settings → Devices & services → Add integration → SwitchBot Keypad Manager*:
    - **Keypad** – picked from the keypads Home Assistant's Bluetooth currently sees (touch the keypad to wake it),

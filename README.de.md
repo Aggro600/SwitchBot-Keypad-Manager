@@ -61,9 +61,10 @@ nicht erreichbar ist.
 
 ## Einrichten
 
-1. HACS → nach **SwitchBot Keypad Manager** suchen → *Herunterladen*.
-   *Alternativ* (solange es noch nicht in HACS gelistet ist): HACS → ⋮ → *Benutzerdefinierte Repositories* →
-   `https://github.com/Aggro600/SwitchBot-Keypad-Manager` (Integration), dann herunterladen.
+1. Home Assistant ab 2026.11: *Einstellungen → Marketplace*, ältere Versionen: *HACS*. Nach
+   **SwitchBot Keypad Manager** suchen und herunterladen.
+   *Nicht gefunden?* `https://github.com/Aggro600/SwitchBot-Keypad-Manager` dort als benutzerdefiniertes
+   Repository (Typ *Integration*) hinzufügen, dann herunterladen.
 2. Home Assistant neu starten.
 3. *Einstellungen → Geräte & Dienste → Integration hinzufügen → SwitchBot Keypad Manager*: Keypad (aus der
    Bluetooth-Liste – Keypad antippen, damit es sendet), Keypad-Bridge (ESPHome-Gerätename) und Personen wählen,
