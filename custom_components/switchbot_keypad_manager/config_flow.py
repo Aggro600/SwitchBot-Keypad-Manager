@@ -160,7 +160,7 @@ class KeypadManagerConfigFlow(ConfigFlow, domain=DOMAIN):
             vol.Required(CONF_ADDRESS): selector.SelectSelector(selector.SelectSelectorConfig(
                 options=[selector.SelectOptionDict(value=a, label=f"{m} ({a})") for a, m in choices.items()],
                 mode=selector.SelectSelectorMode.DROPDOWN)),
-            vol.Optional(CONF_BRIDGE, description={"suggested_value": bridges[0]} if len(bridges) == 1 else None):
+            vol.Optional(CONF_BRIDGE):   # not preselected: the only ESPHome device may be a Bluetooth proxy
                 selector.SelectSelector(selector.SelectSelectorConfig(
                     options=bridges, custom_value=True, mode=selector.SelectSelectorMode.DROPDOWN)),
             vol.Optional("name"): selector.TextSelector(),

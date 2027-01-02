@@ -38,6 +38,9 @@
           "bridge": "Keypad bridge (ESPHome device, optional)",
           "name": "Name (optional)",
           "persons": "People in the selection"
+        },
+        "data_description": {
+          "bridge": "Only an ESP32 with the switchbot-keypad-bridge firmware, not a Bluetooth proxy. Leave it empty if you have none."
         }
       },
       "user": {
@@ -92,6 +95,7 @@
           "log_interval": "Look for other attempts at most every"
         },
         "data_description": {
+          "bridge": "Only an ESP32 with the switchbot-keypad-bridge firmware, not a Bluetooth proxy. Leave it empty if you have none.",
           "auto_read": "On: read keypad/lock settings 3 min after start and every 12 h (one short try – skipped if the device is busy, e.g. with a keypad bridge). Off: only with the *Read settings* button and after a change.",
           "read_log": "On: the integration reads the keypad's log over Bluetooth, so *Last unlock*, logbook and events work without a keypad bridge. Each read costs some keypad battery. Has no effect while a keypad bridge is configured: the bridge already reports the unlocks. Rules and approval still need the bridge.",
           "log_lock": "The lock this keypad opens. The log is read as soon as it unlocks.",

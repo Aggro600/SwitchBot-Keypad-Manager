@@ -1,7 +1,21 @@
 """Unlocks reported by the keypad bridge."""
-from pytest_homeassistant_custom_component.common import async_capture_events
+from unittest.mock import patch
 
-from custom_components.switchbot_keypad_manager.const import UNLOCKED_EVENT
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
+
+from custom_components.switchbot_keypad_manager.const import DOMAIN, UNLOCKED_EVENT
+
+
+async def test_setup_does_not_guess_the_bridge(hass, manager):
+    """The only ESPHome device may be a Bluetooth proxy. As the bridge it would stop the reading of the log."""
+    MockConfigEntry(domain="esphome", data={"device_name": "bluetooth-proxy"}).add_to_hass(hass)
+    with patch("custom_components.switchbot_keypad_manager.config_flow.discovered_keypads",
+               return_value={"11:22:33:44:55:66": "Keypad Vision"}):
+        flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+        form = await hass.config_entries.flow.async_configure(flow["flow_id"], {"next_step_id": "keypad"})
+    key, field = next((k, v) for k, v in form["data_schema"].schema.items() if k == "bridge")
+    assert field.config["options"] == ["bluetooth-proxy"]     # offered, but not selected
+    assert not key.description and form["data_schema"]({"address": "11:22:33:44:55:66"}).get("bridge") is None
 
 
 async def test_unlock_from_the_bridge(hass, manager):
