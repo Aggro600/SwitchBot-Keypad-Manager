@@ -299,7 +299,7 @@ class Keypad:
                     raise KeypadError(f"Keypad did not start the enrollment ({data.hex()})")
                 slot = data[1]
                 if limited:
-                    await self.command(f"{SET_VALIDITY[kind]}{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
+                    await self._limit(kind, slot, valid_from, valid_until)
                 await report("finger")
                 outcome = await self._wait(
                     # byte 3: high nibble = captures so far, low nibble = result (0 running, 1 complete, 3 exists).
@@ -383,9 +383,24 @@ class Keypad:
             reason = f"Keypad refused the time limit ({reply.hex()})"
         except KeypadError as err:
             cause, reason = err, f"Time limit not set: {err}"
-        if not await self._cleanup(kind, slot):
+        if kind == FINGERPRINT:
+            deleted = await self._cleanup_capture(slot)
+        else:
+            deleted = await self._cleanup(kind, slot)
+        if not deleted:
             reason += " – the new credential may still be on the keypad, please check and delete it there"
         raise KeypadError(reason) from cause
+
+    async def _cleanup_capture(self, slot: int) -> bool:
+        """Free the slot of a fingerprint whose capture is already running. There is no command to stop a capture, so
+        let it run out and delete the slot once more, in case a finger was read meanwhile."""
+        await self._cleanup(FINGERPRINT, slot)
+        await asyncio.sleep(2)   # right after the start, the status can still be the one of the previous enrollment
+        try:
+            await self._wait_idle()
+        except KeypadError:
+            return False
+        return await self._cleanup(FINGERPRINT, slot)
 
     async def _verify(self, kind: str, slot: int, before: int | None) -> None:
         """Make sure the keypad really stored the credential (its count went up)."""

@@ -1,6 +1,7 @@
 """Time limits: every kind, own periods, changing them later, and the keypad's clock."""
 from datetime import timedelta
 import time
+from unittest.mock import AsyncMock, patch
 
 import pytest
 import voluptuous as vol
@@ -9,6 +10,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from custom_components.switchbot_keypad_manager.const import DOMAIN
+from custom_components.switchbot_keypad_manager.keypad import Keypad, KeypadError
 
 
 async def call(hass, service, **data):
@@ -83,6 +85,30 @@ async def test_pin_without_its_period_is_deleted(hass, manager, keypad, answer, 
     assert "may still be" not in str(error.value) and "482915" not in str(error.value)
     assert not keypad.stored and not manager.entries
     assert keypad.sent[-1] == "570F5202050A"   # the slot of the new PIN
+
+
+@pytest.mark.parametrize("answer", ["refuse", "silent"])
+async def test_finger_without_its_period_is_deleted(hass, manager, keypad, answer):
+    """The period is sent before the capture, which cannot be stopped: a finger read meanwhile must not stay either."""
+    keypad.early = True
+    keypad.refuse, keypad.silent = ("570F520402", ()) if answer == "refuse" else ("", ("570F520402",))
+    reason = "refused the time limit" if answer == "refuse" else "not set: Keypad does not respond"
+    with pytest.raises(HomeAssistantError, match=reason) as error:
+        await call(hass, "enroll", person="Anna", what="thumb_left", validity="today")
+    assert "may still be" not in str(error.value)
+    assert not keypad.stored and not manager.entries
+    # deleted at once, and again when the keypad no longer scans; never confirmed
+    assert keypad.sent[-4:] == ["570F5204030A", "570F530106", "570F530106", "570F5204030A"]
+    assert not any(c.startswith("570F520405") for c in keypad.sent)
+
+
+async def test_finger_capture_does_not_end(hass, manager, keypad):
+    keypad.refuse = "570F520402"
+    idle = AsyncMock(side_effect=[None, KeypadError("still busy")])   # before the start, after the refusal
+    with (patch.object(Keypad, "_wait_idle", idle),
+          pytest.raises(HomeAssistantError, match="refused the time limit.*may still be on the keypad")):
+        await call(hass, "enroll", person="Anna", what="thumb_left", validity="today")
+    assert keypad.sent[-1] == "570F5204030A" and not manager.entries
 
 
 async def test_error_says_when_the_credential_could_not_be_deleted(hass, manager, keypad):

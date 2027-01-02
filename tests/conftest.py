@@ -24,6 +24,7 @@ class FakeKeypad:
         self.sent: list[str] = []
         self.refuse = ""                     # prefix of a command that is answered with 05
         self.silent: tuple[str, ...] = ()    # prefixes of commands that get no answer
+        self.early = False                   # a scan is stored when it is complete, not only when it is confirmed
         self.clock: int | None = None
         self.stored: dict[tuple[str, int], tuple[int, int] | None] = {}
         self.log: list[bytes] = []           # newest first
@@ -60,7 +61,11 @@ class FakeKeypad:
             return bytes([1, self.count("pin"), self.count("nfc"), self.count("fingerprint"), 0, 0, self.count("face"),
                           self.count("palm")])
         if cmd == "570F530106":
-            return self._polls.pop(0) if len(self._polls) > 1 else self._polls[0] if self._polls else b"\x01" + bytes(6)
+            reply = self._polls.pop(0) if len(self._polls) > 1 else self._polls[0] if self._polls else b"\x01" + bytes(6)
+            if self.early and self._scan and reply != BUSY:
+                self.stored.setdefault(self._scan, None)
+                self._scan = None
+            return reply
         if cmd.startswith("570F530301"):
             return b"\x01" if ("nfc", int(cmd[10:12], 16)) in self.stored else b"\x02"
         kind, action = GROUPS[cmd[6:8]], cmd[8:10]
