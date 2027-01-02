@@ -62,6 +62,12 @@ async def test_same_unlock_from_bridge_and_log(hass, manager, keypad):
     assert [e.data["source"] for e in unlocked] == ["bridge"]
 
 
+async def test_unlock_that_assigns_a_credential_is_named(hass, manager, keypad):
+    await manager.assign_unknown("fingerprint", "Anna", "thumb_left")
+    keypad.log = [line(0, FINGER, OPENED, 12, 2), line(1, PIN, UNKNOWN, 255, 1)]
+    assert [(r["person"], r["detail"]) for r in (await call(hass, "read_log"))["log"]] == [("Anna", "thumb_left"), (None, "")]
+
+
 async def test_assign_unknown_pin_with_its_real_slot(hass, manager, keypad):
     """PIN 2 and PIN 12 both look like slot 2 through the bridge; the log tells them apart."""
     manager.entries.append(manager.new_entry("pin", 2, "Ben", "", keypad_slot=2, source="manual"))

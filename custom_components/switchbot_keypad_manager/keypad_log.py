@@ -65,9 +65,12 @@ class KeypadLog:
                 return 0
             self.records = [*new, *self.records][:KEEP]
             await m.save()
+            unnamed = [r for r in new if r["person"] is None]
             for record in reversed(new):
                 if record["kind"] in KINDS and since <= record["time"] <= time.time() + RECENT:
                     self._report(record)
+            if any(r["person"] for r in unnamed):
+                await m.save()
             return len(new)
 
     def _named(self, record: dict) -> dict:
@@ -84,6 +87,8 @@ class KeypadLog:
         m, when = self.manager, dt_util.as_local(dt_util.utc_from_timestamp(record["time"]))
         if record["result"] == "opened":
             m.handle_log_unlock(record["kind"], record["keypad_slot"], when)
+            if record["person"] is None:     # this unlock may just have assigned the credential to somebody
+                record.update(self._named(record))
             return
         m.hass.bus.async_fire(ATTEMPT_EVENT, {
             "keypad": m.entry.title, "config_entry_id": m.entry.entry_id, "person": record["person"],
