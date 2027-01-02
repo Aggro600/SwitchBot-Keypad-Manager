@@ -93,7 +93,7 @@
         },
         "data_description": {
           "auto_read": "On: read keypad/lock settings 3 min after start and every 12 h (one short try – skipped if the device is busy, e.g. with a keypad bridge). Off: only with the *Read settings* button and after a change.",
-          "read_log": "On: the integration reads the keypad's log over Bluetooth, so *Last unlock*, logbook and events work without a keypad bridge. Each read costs some keypad battery. Rules and approval still need the bridge.",
+          "read_log": "On: the integration reads the keypad's log over Bluetooth, so *Last unlock*, logbook and events work without a keypad bridge. Each read costs some keypad battery. Has no effect while a keypad bridge is configured: the bridge already reports the unlocks. Rules and approval still need the bridge.",
           "log_lock": "The lock this keypad opens. The log is read as soon as it unlocks.",
           "log_interval": "Also finds rejected attempts, and unlocks while the lock was already open. Shorter: reported sooner, but more battery. 0: only when the lock opens or with the action *read_log*."
         }
@@ -739,7 +739,7 @@
     },
     "read_log": {
       "name": "Read log",
-      "description": "Reads the keypad's own log: who tried what and when, also failed attempts. Works without a keypad bridge. Administrators only.",
+      "description": "Reads the keypad's own log: who tried what and when, also failed attempts. Works without a keypad bridge. A configured bridge is paused for the read, and with some keypads it only reconnects after a key is pressed; until then it reports no unlocks. Administrators only.",
       "fields": {
         "config_entry_id": {
           "name": "Keypad",

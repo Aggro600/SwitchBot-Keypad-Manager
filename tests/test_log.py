@@ -5,7 +5,8 @@ import time
 from unittest.mock import patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import async_capture_events, async_fire_time_changed
+from pytest_homeassistant_custom_component.common import (
+    async_capture_events, async_fire_time_changed, async_mock_service)
 
 from homeassistant.util import dt as dt_util
 
@@ -79,11 +80,16 @@ async def test_assign_unknown_pin_with_its_real_slot(hass, manager, keypad):
 
 
 @pytest.fixture
-def watching(config):
+def no_bridge(config):
+    config["data"]["bridge"] = ""
+
+
+@pytest.fixture
+def watching(config, no_bridge):
     config["options"]["read_log"] = True
 
 
-async def test_off_by_default(hass, manager, keypad):
+async def test_off_by_default(hass, no_bridge, manager, keypad):
     manager.log.counter(1, 2)
     assert manager.log._timer is None
 
@@ -97,7 +103,7 @@ async def wait(hass, seconds):
 
 
 @pytest.fixture
-def with_lock(config):
+def with_lock(config, no_bridge):
     """No reads because of the counter, only because of the lock."""
     config["options"] |= {"read_log": True, "log_lock": LOCK, "log_interval": 0}
 
@@ -117,6 +123,28 @@ async def test_reads_when_the_lock_opens(hass, with_lock, manager, keypad):
     assert not unlocked
     await wait(hass, 4)
     assert [e.data["person"] for e in unlocked] == ["Anna"]
+
+
+@pytest.fixture
+def lock_and_bridge(config):
+    config["options"] |= {"read_log": True, "log_lock": LOCK, "log_interval": 5}
+
+
+async def test_never_on_its_own_with_a_bridge(hass, lock_and_bridge, manager, keypad):
+    """Every read pauses the bridge, and some keypads do not come back to it on their own (#11)."""
+    pauses = async_mock_service(hass, "esphome", "keypad_bridge_keypad_pause")
+    assert manager.bridge
+    for state in ("locked", "unlocked"):
+        hass.states.async_set(LOCK, state)
+        await hass.async_block_till_done()
+    manager.log.counter(1, 2)
+    assert manager.log._timer is None
+    await wait(hass, 3600)
+    assert not keypad.sent and not pauses
+
+    keypad.log = [line(1, PIN, OPENED, 12)]
+    assert (await call(hass, "read_log"))["new"] == 1         # asked for: pauses the bridge and lets it go on
+    assert [c.data["seconds"] for c in pauses] == [60, 0]
 
 
 async def test_second_try_when_the_lock_opens(hass, with_lock, manager, keypad):

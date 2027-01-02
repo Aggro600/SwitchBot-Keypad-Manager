@@ -308,6 +308,9 @@ of keypad and lock stays as it is.
   for them at most every 15 minutes. Shorter means sooner, but more battery; 0 switches it off.
 - **From an automation:** `switchbot_keypad_manager.read_log` reads the log at any time and fires the events for
   everything since the last read, for example when somebody has been at the door for a minute.
+- **With a bridge** the integration never reads the log on its own, even if the option is on: the bridge already reports
+  the unlocks. `read_log` still works, but pauses the bridge (if its firmware has `keypad_pause`). Some keypads only
+  reconnect to the bridge when a key is pressed, and until then it reports no unlocks.
 - Home Assistant only learns about an unlock, it cannot prevent one. Rules and approval still need the bridge.
 - Each read costs a little keypad battery, that is why it is off by default.
 - Attempts that did not open fire `switchbot_keypad_manager_attempt`, for example a guest whose time limit is over.
@@ -335,7 +338,7 @@ dashboard button needs no data besides the keypad.
 - `switchbot_keypad_manager.add_entry` – names a slot by hand: `kind` (`pin`, `nfc`, `fingerprint`, `face`, `palm`),
   `slot` (as reported by the bridge), `person`, optional `what`. List only, no keypad command (meant for the Keypad Touch).
 - `switchbot_keypad_manager.read_log` – reads the keypad's log now and returns it (`time`, `kind`, `result`, `person`,
-  `detail`, `keypad_slot`).
+  `detail`, `keypad_slot`). Pauses a configured bridge, see [above](#who-unlocked-without-a-bridge).
 - `switchbot_keypad_manager.sync`, `switchbot_keypad_manager.delete_all`, `switchbot_keypad_manager.cancel`
 
 ```yaml

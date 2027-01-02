@@ -118,7 +118,10 @@ und Alarme. *Löschen* entfernt nur den Namen aus der Liste.
   ohne Zusatzgerät. Ist das *Schloss* ausgewählt, wird gelesen, sobald es aufsperrt. Abgelehnte Versuche und
   Entsperrungen bei schon offenem Schloss findet die Integration über das *Intervall* (höchstens alle 15 Minuten; kürzer
   heißt schneller, aber mehr Akku; 0 = aus). Automationen können mit `read_log` jederzeit selbst auslesen, zum Beispiel
-  wenn jemand eine Minute vor der Tür steht. Regeln und Freigabe brauchen weiterhin die Bridge. Jedes Auslesen kostet
+  wenn jemand eine Minute vor der Tür steht. Ist eine Bridge eingetragen, liest die Integration nie von selbst, denn die
+  Bridge meldet die Entsperrungen schon. `read_log` geht trotzdem, pausiert aber die Bridge (wenn ihre Firmware
+  `keypad_pause` hat). Manche Keypads verbinden sich erst beim nächsten Tastendruck wieder mit ihr, bis dahin meldet sie
+  keine Entsperrungen. Regeln und Freigabe brauchen weiterhin die Bridge. Jedes Auslesen kostet
   etwas Akku, deshalb ist die Option anfangs aus. Versuche, die nicht öffnen, lösen `switchbot_keypad_manager_attempt`
   aus. Die letzten 200 Einträge (Zeit, Art, Ergebnis, Person) bleiben in Home Assistant gespeichert.
 - **Befristungen** prüft das Keypad mit seiner eigenen Uhr. Die Integration stellt sie jedes Mal, wenn sie einen

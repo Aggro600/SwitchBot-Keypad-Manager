@@ -93,7 +93,7 @@
         },
         "data_description": {
           "auto_read": "An: Keypad-/Schloss-Einstellungen 3 min nach dem Start und alle 12 h lesen (ein kurzer Versuch – wird übersprungen, wenn das Gerät belegt ist, z. B. durch eine Keypad-Bridge). Aus: nur mit dem Knopf *Einstellungen lesen* und nach einer Änderung.",
-          "read_log": "An: Die Integration liest das Protokoll des Keypads per Bluetooth. *Zuletzt entsperrt*, Logbuch und Ereignisse gehen damit ohne Keypad-Bridge. Jedes Auslesen kostet etwas Akku im Keypad. Regeln und Freigabe brauchen weiterhin die Bridge.",
+          "read_log": "An: Die Integration liest das Protokoll des Keypads per Bluetooth. *Zuletzt entsperrt*, Logbuch und Ereignisse gehen damit ohne Keypad-Bridge. Jedes Auslesen kostet etwas Akku im Keypad. Ohne Wirkung, solange eine Keypad-Bridge eingetragen ist: Sie meldet die Entsperrungen schon. Regeln und Freigabe brauchen weiterhin die Bridge.",
           "log_lock": "Das Schloss, das dieses Keypad öffnet. Sobald es aufsperrt, wird das Protokoll gelesen.",
           "log_interval": "Findet auch abgelehnte Versuche und Entsperrungen, bei denen das Schloss schon offen war. Kürzer: schneller gemeldet, aber mehr Akku. 0: nur wenn das Schloss aufsperrt oder mit der Aktion *read_log*."
         }
@@ -739,7 +739,7 @@
     },
     "read_log": {
       "name": "Protokoll lesen",
-      "description": "Liest das Protokoll im Keypad: wer was wann versucht hat, auch Fehlversuche. Geht ohne Keypad-Bridge. Nur für Administratoren.",
+      "description": "Liest das Protokoll im Keypad: wer was wann versucht hat, auch Fehlversuche. Geht ohne Keypad-Bridge. Eine eingetragene Bridge pausiert dafür, und bei manchen Keypads verbindet sie sich erst wieder, wenn eine Taste gedrückt wird; bis dahin meldet sie keine Entsperrungen. Nur für Administratoren.",
       "fields": {
         "config_entry_id": {
           "name": "Keypad",

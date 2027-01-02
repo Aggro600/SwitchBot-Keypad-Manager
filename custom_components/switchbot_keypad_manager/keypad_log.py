@@ -6,6 +6,9 @@ Every read costs battery and keeps the keypad connected for 10 to 15 s, so the q
   also after each connection and when nobody is there, in steps that look the same (measured on a Keypad Vision Pro).
   So this finds rejected attempts late rather than never, and the interval is up to the user.
 - The action read_log: for automations that know better, for example somebody waiting in front of the door.
+
+With a bridge only the action reads: the bridge reports the unlocks itself, and it has to let go of the keypad for every
+read. Some keypads only connect to it again when a key is pressed (#11), so the next unlock could get lost.
 """
 from __future__ import annotations
 
@@ -45,7 +48,9 @@ class KeypadLog:
 
     @property
     def watching(self) -> bool:
-        return bool(self.manager.entry.options.get(CONF_READ_LOG)) and not self.manager.events_only
+        """Read without being asked? Never with a bridge, see above."""
+        m = self.manager
+        return bool(m.entry.options.get(CONF_READ_LOG)) and not m.bridge and not m.events_only
 
     @property
     def interval(self) -> float:
