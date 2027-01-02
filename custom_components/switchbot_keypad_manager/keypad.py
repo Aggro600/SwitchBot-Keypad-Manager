@@ -348,7 +348,7 @@ class Keypad:
                     await self._cleanup(NFC, slot)
                     raise KeypadError(self._reason(outcome, "This card is already enrolled"))
                 if limited:
-                    await self.command(f"{SET_VALIDITY[kind]}{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
+                    await self._limit(kind, slot, valid_from, valid_until, before)
                 await self.command(f"570F520307{_h(slot)}")
                 await self._verify(NFC, slot, before)
                 return {"slot": slot}
@@ -372,9 +372,11 @@ class Keypad:
         await report("pin_done")
         return {"slot": slot}
 
-    async def _limit(self, kind: str, slot: int, valid_from: float, valid_until: float) -> None:
+    async def _limit(self, kind: str, slot: int, valid_from: float, valid_until: float,
+                     before: int | None = None) -> None:
         """Set the period of a new credential. If the keypad refuses it or does not answer, the credential is deleted
-        again: one that should be limited must never stay behind without its limit."""
+        again: one that should be limited must never stay behind without its limit. before = cards on the keypad
+        before the enrollment (NFC only)."""
         cause = None
         try:
             reply = await self.command(f"{SET_VALIDITY[kind]}{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
@@ -385,6 +387,8 @@ class Keypad:
             cause, reason = err, f"Time limit not set: {err}"
         if kind == FINGERPRINT:
             deleted = await self._cleanup_capture(slot)
+        elif kind == NFC:
+            deleted = await self._cleanup_card(slot, before)
         else:
             deleted = await self._cleanup(kind, slot)
         if not deleted:
@@ -401,6 +405,21 @@ class Keypad:
         except KeypadError:
             return False
         return await self._cleanup(FINGERPRINT, slot)
+
+    async def _cleanup_card(self, slot: int, before: int | None) -> bool:
+        """Delete a card that was not confirmed yet, but only if the keypad has stored it (its count went up):
+        deleting an empty slot corrupts the card counter (see nfc_exists). True if no card is left behind."""
+        if before is None:
+            return False
+        try:
+            if (await self.counts(quick=True))[NFC] <= before:
+                return True
+            if not await self.nfc_exists(slot):
+                return False
+            reply = await self.command(DELETE[NFC] + _h(slot), attempts=2)
+        except KeypadError:
+            return False
+        return reply[0] == 1
 
     async def _verify(self, kind: str, slot: int, before: int | None) -> None:
         """Make sure the keypad really stored the credential (its count went up)."""

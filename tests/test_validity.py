@@ -111,6 +111,30 @@ async def test_finger_capture_does_not_end(hass, manager, keypad):
     assert keypad.sent[-1] == "570F5204030A" and not manager.entries
 
 
+@pytest.mark.parametrize("stored", [True, False])
+@pytest.mark.parametrize("answer", ["refuse", "silent"])
+async def test_card_without_its_period(hass, manager, keypad, answer, stored):
+    """An unconfirmed card is only deleted if the keypad counts it: deleting an empty slot breaks the card counter."""
+    keypad.early = stored
+    keypad.refuse, keypad.silent = ("570F520303", ()) if answer == "refuse" else ("", ("570F520303",))
+    reason = "refused the time limit" if answer == "refuse" else "not set: Keypad does not respond"
+    with pytest.raises(HomeAssistantError, match=reason) as error:
+        await call(hass, "enroll", person="Anna", what="nfc_card", validity="today")
+    assert "may still be" not in str(error.value)
+    assert not keypad.stored and not manager.entries
+    assert ("570F52030400" in keypad.sent) == stored
+    assert not any(c.startswith("570F520307") for c in keypad.sent)   # never confirmed
+
+
+@pytest.mark.parametrize("unknown", ["570F530100", "570F530301"])
+async def test_card_is_not_deleted_blindly(hass, manager, keypad, unknown):
+    """Card count or slot unknown: say so instead of risking the counter."""
+    keypad.early, keypad.silent = True, ("570F520303", unknown)
+    with pytest.raises(HomeAssistantError, match="may still be on the keypad"):
+        await call(hass, "enroll", person="Anna", what="nfc_card", validity="today")
+    assert not any(c.startswith("570F520304") for c in keypad.sent) and not manager.entries
+
+
 async def test_error_says_when_the_credential_could_not_be_deleted(hass, manager, keypad):
     keypad.silent = ("570F520502", "570F520503")
     with pytest.raises(HomeAssistantError, match="may still be on the keypad"):
