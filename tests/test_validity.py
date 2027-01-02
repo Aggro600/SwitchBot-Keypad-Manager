@@ -73,6 +73,18 @@ async def test_no_answer_leaves_no_face_or_palm_behind(hass, manager, keypad, wh
     assert not any(c.startswith(f"570F52{group}05") for c in keypad.sent)   # never confirmed
 
 
+@pytest.mark.parametrize("validity", ["today", "once_1w"])
+@pytest.mark.parametrize("answer", ["refuse", "silent"])
+async def test_pin_without_its_period_is_deleted(hass, manager, keypad, answer, validity):
+    keypad.refuse, keypad.silent = ("570F520203", ()) if answer == "refuse" else ("", ("570F520203",))
+    reason = "refused the time limit" if answer == "refuse" else "not set: Keypad does not respond"
+    with pytest.raises(HomeAssistantError, match=reason) as error:
+        await call(hass, "enroll", person="Anna", what="pin_custom", pin="482915", validity=validity)
+    assert "may still be" not in str(error.value) and "482915" not in str(error.value)
+    assert not keypad.stored and not manager.entries
+    assert keypad.sent[-1] == "570F5202050A"   # the slot of the new PIN
+
+
 async def test_error_says_when_the_credential_could_not_be_deleted(hass, manager, keypad):
     keypad.silent = ("570F520502", "570F520503")
     with pytest.raises(HomeAssistantError, match="may still be on the keypad"):

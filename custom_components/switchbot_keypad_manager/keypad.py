@@ -368,7 +368,7 @@ class Keypad:
                 raise KeypadError(f"Keypad refused the PIN ({data.hex()})")
         slot = data[2] if len(data) > 2 else data[1]
         if limited:
-            await self.command(f"{SET_VALIDITY[PIN]}{_h(slot)}{_ts(valid_from)}{_ts(valid_until)}")
+            await self._limit(PIN, slot, valid_from, valid_until)
         await report("pin_done")
         return {"slot": slot}
 

@@ -75,7 +75,7 @@ class FakeKeypad:
             self._scan, self._polls = (kind, slot), [BUSY, done]
             return bytes([1, slot])
         window = {"pin": "03", "nfc": "03", "fingerprint": "02", "face": "02", "palm": "02"}[kind]
-        confirm = {"nfc": "07"}.get(kind, "05")
+        confirm = {"pin": None, "nfc": "07"}.get(kind, "05")   # a PIN is stored right away
         delete = {"pin": "05", "nfc": "04"}.get(kind, "03")
         if action == window:
             slot, period = int(cmd[10:12], 16), (int(cmd[12:20], 16), int(cmd[20:28], 16))
