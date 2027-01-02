@@ -8,7 +8,7 @@
   0108  detection sensitivity  01 low / 02 medium / 03 high        write 570F520108 <v>
   010A  detection trigger      01 auto / 02 manual / 03 schedule   write 570F52010A <v>
   010B  deactivation interval  seconds                             write 570F52010B <s>
-  5702  basic info             byte9 tamper alarm 01 off / 02 on   write 570F520103 <01|02>
+  5702  basic info             byte9 tamper alarm 01 off / 02 on   write 570F520103 <01|02>, 03 = clear the active alarm
   010D  voice language         01 English / 04 German (others unknown) write 570F52010D <v>
   Schedules for "detection trigger: schedule" (lock-style commands, times in UTC):
         57004F01 -> 01 <count>;  57004F<slot<<4|2> -> 01 <enabled> <days bit0 Sun..bit6 Sat> <h> <m> <dur hi> <dur lo>
@@ -301,6 +301,24 @@ class SettingsRefresh(KeypadEntity, ButtonEntity):
         await self.manager.settings.refresh()
 
 
+class ClearTamperAlarm(KeypadEntity, ButtonEntity):
+    """Stops an active tamper alarm, the alarm function itself stays on (like *Dismiss* in the SwitchBot app)."""
+    _attr_icon = "mdi:alarm-light-off"
+
+    def __init__(self, manager) -> None:
+        super().__init__(manager, "clear_tamper_alarm")
+
+    async def async_press(self) -> None:
+        keypad = self.manager.keypad
+        async with keypad.lock:
+            try:
+                reply = await keypad.command("570F52010303")
+            finally:
+                await keypad.release()
+        if reply[:1] != b"\x01":
+            raise KeypadError(f"Keypad did not clear the tamper alarm ({reply.hex()})")
+
+
 class _ScheduleEntity(_SettingEntity):
     def __init__(self, manager, n: int, field: str, icon: str) -> None:
         super().__init__(manager, f"schedule_{n + 1}_{field}", icon)
@@ -376,5 +394,5 @@ def setting_entities(platform: str, m) -> list:
         return [SettingNumber(m, "deactivation_interval", "mdi:timer-sand", 5, 60, "s"),
                 SettingNumber(m, "backlight_level", "mdi:brightness-percent", 1, 5)]
     if platform == "button":
-        return [SettingsRefresh(m)]
+        return [SettingsRefresh(m), ClearTamperAlarm(m)]
     return []

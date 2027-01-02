@@ -263,6 +263,7 @@ The keypad entry also gets **configuration entities** for the keypad itself:
 | Fast unlock | off / always on / auto |
 | Voice prompt volume, signal tone volume | mute / low / medium / high |
 | Key tone, lock button, keypad disabled, tamper alarm | on / off – *keypad disabled* means nobody can unlock at the keypad |
+| Clear tamper alarm (button) | stops an active tamper alarm, the alarm function stays on |
 | Voice language | English / German (other languages: set them in the app) |
 | Backlight, brightness | off / auto / on, 1–5 |
 
